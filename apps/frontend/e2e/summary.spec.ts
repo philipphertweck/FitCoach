@@ -691,6 +691,42 @@ test.describe("Wellness detail", () => {
     pwExpect(posts).toHaveLength(0)
   })
 
+  test("resting HR: guideline text with several linked sources, no chart lines", async ({
+    authedPage,
+  }) => {
+    await mockDetail(authedPage)
+    await authedPage.goto("/")
+    await authedPage.getByTestId("tile-rhr").click()
+    const guide = authedPage.getByTestId("guideline")
+    await expect(guide).toContainText("General guideline")
+    await expect(guide).toContainText("50–90 bpm")
+    await expect(guide).toContainText("30 bpm")
+    await guide.getByText("Sources (6)").click()
+    const sharma = guide.getByRole("link", { name: /Sharma et al\. 2017/ })
+    await expect(sharma).toHaveAttribute("href", "https://doi.org/10.1016/j.jacc.2017.01.015")
+    await expect(sharma).toHaveAttribute("target", "_blank")
+    await expect(sharma).toHaveAttribute("rel", /noopener/)
+    await expect(authedPage.locator(".recharts-reference-line")).toHaveCount(0)
+  })
+
+  test("respiration: guideline drawn as two dashed lines", async ({ authedPage }) => {
+    await mockDetail(authedPage, {
+      history: { ...HISTORY, metric: "respiration", unit: "/min", normal: { low: 13, high: 15 } },
+    })
+    await authedPage.goto("/")
+    await authedPage.getByTestId("tile-respiration").click()
+    await expect(authedPage.getByTestId("guideline")).toContainText("11.8–19.2")
+    await expect(authedPage.locator(".recharts-reference-line")).toHaveCount(2)
+  })
+
+  test("stress: no guideline block", async ({ authedPage }) => {
+    await mockDetail(authedPage, { history: { ...HISTORY, metric: "stress", unit: "" } })
+    await authedPage.goto("/")
+    await authedPage.getByTestId("tile-stress").click()
+    await expect(authedPage.getByTestId("wellness-detail")).toContainText("Ø 30 days")
+    await expect(authedPage.getByTestId("guideline")).toHaveCount(0)
+  })
+
   test("Escape closes the detail", async ({ authedPage }) => {
     await mockDetail(authedPage)
     await authedPage.goto("/")

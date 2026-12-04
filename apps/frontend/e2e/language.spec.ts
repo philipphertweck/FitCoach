@@ -171,6 +171,8 @@ test.describe("Language", () => {
       await expect(detail).toContainText("→ stabil")
       await expect(detail).toContainText("14,2")
       await expect(page.getByRole("radio", { name: "30 T" })).toBeVisible()
+      await expect(detail).toContainText("Allgemeiner Richtwert")
+      await expect(detail).toContainText("11,8–19,2")
       await expect(detail).not.toContainText("your normal")
     })
 

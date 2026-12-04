@@ -39,7 +39,7 @@ FitCoach pulls your activities and recovery data from Garmin, computes training 
 - **Daily recap** — a streamed "train or rest today?" recommendation on the Home screen; regenerated only when your data changes (new activity, profile edit)
 - **Coach chat** — persistent multi-turn conversation aware of your activity history and athlete profile
 - **Weekly reports** — distance, duration, heart rate, ATL/CTL and coaching notes
-- **Wellness details** — tap any recovery tile for a 7-day to 1-year chart with your personal normal range, trend and a short AI note
+- **Wellness details** — tap any recovery tile for a 7-day to 1-year chart with your personal normal range, trend and a short AI note; resting HR, respiration, SpO2, sleep and HRV also show a general guideline with linked peer-reviewed sources (resting HR includes the athlete range)
 - **Trends** — weekly charts for distance, duration and heart rate
 - **Training load** — ATL / CTL / TSB from a TRIMP-style session load
 - **Garmin import** — activities, sleep, HRV, Body Battery, stress, resting heart rate, respiration, SpO2 and calories via a Garmin personal API key, synced automatically
