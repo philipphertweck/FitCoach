@@ -68,6 +68,16 @@ describe("mapGarminActivity", () => {
 })
 
 describe("mapWellnessDay", () => {
+  it("maps sleep respiration and SpO2 averages", () => {
+    const row = mapWellnessDay("2026-11-01", { sleep: fx("sleep") })
+    expect(row.respirationAvg).toBe(14.2)
+    expect(row.spo2Avg).toBe(95)
+  })
+  it("respiration/SpO2 are null when the sleep payload lacks them", () => {
+    const row = mapWellnessDay("2026-11-01", { sleep: { sleepTimeSeconds: 100 } })
+    expect(row.respirationAvg).toBeNull()
+    expect(row.spo2Avg).toBeNull()
+  })
   it("maps every column", () => {
     const w = mapWellnessDay("2026-11-01", {
       sleep: fx("sleep"),
@@ -94,6 +104,8 @@ describe("mapWellnessDay", () => {
       bodyBatteryCurrent: 71,
       stressAvg: 29,
       restingHeartRate: 48,
+      respirationAvg: 14.2,
+      spo2Avg: 95,
       caloriesTotal: 2700,
       caloriesActive: 900,
       caloriesResting: 1800,
@@ -159,6 +171,6 @@ describe("mapWellnessDay", () => {
     const w = mapWellnessDay("2026-11-01", {})
     expect(w.date).toBe("2026-11-01")
     expect(Object.entries(w).filter(([k, v]) => k !== "date" && v !== null)).toEqual([])
-    expect(Object.keys(w)).toHaveLength(20)
+    expect(Object.keys(w)).toHaveLength(22)
   })
 })

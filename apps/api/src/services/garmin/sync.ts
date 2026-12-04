@@ -8,6 +8,7 @@ import { type GarminClient, loadGarminClient } from "./load-client.js"
 import { mapGarminActivity, mapWellnessDay } from "./mappers.js"
 
 export const SYNC_GATE_MS = 15 * 60_000
+export const HISTORY_DAYS = 730 // full import: activities and wellness, 2 years back
 const DAY = 86_400_000
 const PAGE = 100
 const CHUNK_DAYS = 28 // the shapes note shows no explicit range cap; stay conservative
@@ -36,8 +37,8 @@ export function syncWindows(now: Date, lastSyncedAt: Date | null) {
         wellnessTo: ymd(now),
       }
     : {
-        activitiesFrom: new Date(now.getTime() - 365 * DAY),
-        wellnessFrom: ymd(new Date(now.getTime() - 90 * DAY)),
+        activitiesFrom: new Date(now.getTime() - HISTORY_DAYS * DAY),
+        wellnessFrom: ymd(new Date(now.getTime() - HISTORY_DAYS * DAY)),
         wellnessTo: ymd(now),
       }
 }
@@ -222,7 +223,7 @@ export async function runGarminSync(
       status: "idle",
       lastSyncedAt: now,
       lastError: null,
-      ...(opts.initial ? { importedAt: now } : {}),
+      ...(opts.initial ? { importedAt: now, historyBackfilledAt: now } : {}),
     })
     backoff.delete(userId)
   } catch (e) {
@@ -284,10 +285,13 @@ export async function connectGarmin(
   const encryptedKey = encrypt(key)
   const initial = await db.transaction(async (tx) => {
     const [prev] = await tx
-      .select({ importedAt: garminSync.importedAt })
+      .select({
+        importedAt: garminSync.importedAt,
+        historyBackfilledAt: garminSync.historyBackfilledAt,
+      })
       .from(garminSync)
       .where(eq(garminSync.userId, userId))
-    const initial = !prev?.importedAt
+    const initial = !prev?.importedAt || !prev.historyBackfilledAt
     const status = initial ? "importing" : "syncing"
     await tx
       .insert(apiKeys)
@@ -315,9 +319,10 @@ export async function syncIfDue(db: DB, userId: string, force: boolean): Promise
     // Read inside the lock so a concurrent run's result is seen.
     const [row] = await db.select().from(garminSync).where(eq(garminSync.userId, userId))
     if (!row || !isSyncDue(gateRef(row), new Date(), force)) return
-    if (row.importedAt === null) {
-      // Failed or stale (server restart) initial import: redo it in the background, as /connect
-      // does, instead of blocking this request for minutes.
+    if (row.importedAt === null || row.historyBackfilledAt === null) {
+      // Failed or stale (server restart) initial import, or the one-time 2-year backfill of an
+      // older account: run the full import in the background, as /connect does, instead of
+      // blocking this request for minutes.
       await setSync(db, userId, { status: "importing" })
       importNeeded = true
       return

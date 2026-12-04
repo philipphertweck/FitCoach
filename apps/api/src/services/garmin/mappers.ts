@@ -90,6 +90,8 @@ const SleepIn = z
     awakeSleepSeconds: num,
     sleepStartTimestampGMT: num,
     sleepEndTimestampGMT: num,
+    averageRespirationValue: num,
+    averageSpO2Value: num,
     sleepScores: z
       .object({ overall: z.object({ value: num }).loose().nullish() })
       .loose()
@@ -186,6 +188,8 @@ export function mapWellnessDay(
     bodyBatteryCurrent: int(readings.at(-1)?.level ?? sum?.bodyBattery?.latestValue),
     stressAvg: int(sum?.stress?.avgLevel ?? stress?.values?.overallStressLevel),
     restingHeartRate: int(sum?.heartRate?.restingValue),
+    respirationAvg: sleep?.averageRespirationValue ?? null,
+    spo2Avg: int(sleep?.averageSpO2Value),
     caloriesTotal: int(sum?.calories?.burnedTotal),
     caloriesActive: int(sum?.calories?.burnedActive),
     caloriesResting: int(sum?.calories?.burnedResting),
