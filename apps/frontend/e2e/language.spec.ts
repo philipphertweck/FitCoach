@@ -143,6 +143,37 @@ test.describe("Language", () => {
       })
     }
 
+    test("German wellness detail", async ({ authedPage: page }) => {
+      await mockAll(page)
+      const day = { date: "2026-12-04", respirationAvg: 14.2 }
+      await mockGet(page, /\/wellness\?/, { today: day, days: [day] })
+      await mockGet(page, /\/wellness\/history\?/, {
+        metric: "respiration",
+        period: "30d",
+        unit: "/min",
+        points: [
+          { date: "2026-11-20", value: 14.1 },
+          { date: "2026-12-04", value: 14.2 },
+        ],
+        today: 14.2,
+        normal: { low: 13.6, high: 14.8 },
+        average: 14.15,
+        trend: "stable",
+      })
+      await mockGet(page, /\/ai\/wellness-note\?/, {
+        hasKey: true,
+        note: { content: "Stabil.", stale: false, generatedAt: new Date().toISOString() },
+      })
+      await page.goto("/")
+      await page.getByTestId("tile-respiration").click()
+      const detail = page.getByTestId("wellness-detail")
+      await expect(detail).toContainText("dein Normal")
+      await expect(detail).toContainText("→ stabil")
+      await expect(detail).toContainText("14,2")
+      await expect(page.getByRole("radio", { name: "30 T" })).toBeVisible()
+      await expect(detail).not.toContainText("your normal")
+    })
+
     test("unknown URL shows the German not-found page", async ({ authedPage: page }) => {
       await page.goto("/does-not-exist")
       await expect(page.getByRole("heading", { name: "Seite nicht gefunden" })).toBeVisible()

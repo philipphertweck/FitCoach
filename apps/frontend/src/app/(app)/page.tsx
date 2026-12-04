@@ -6,6 +6,7 @@ import { CoachTile } from "@/components/summary/coach-tile"
 import { FormScale, formLabel } from "@/components/summary/form-scale"
 import { MetricTile } from "@/components/summary/metric-tile"
 import { RecoveryTiles, type WellnessData } from "@/components/summary/recovery-tiles"
+import { WellnessDetail } from "@/components/summary/wellness-detail"
 import { Card, MetricLabel } from "@/components/ui/card"
 import { api } from "@/lib/api"
 import { syncNow, useGarminSync } from "@/lib/garmin"
@@ -100,6 +101,7 @@ export default function HomePage() {
             importing={importing}
             onOpen={setDetail}
           />
+          <WellnessDetail metric={detail} date={date} onClose={() => setDetail(null)} />
         </>
       )}
 

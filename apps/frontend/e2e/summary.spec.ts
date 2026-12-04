@@ -572,3 +572,129 @@ test.describe("Summary", () => {
     })
   })
 })
+
+const HISTORY = {
+  metric: "rhr",
+  period: "30d",
+  unit: "bpm",
+  points: [
+    { date: "2026-11-05", value: 46 },
+    { date: "2026-11-20", value: 47 },
+    { date: localDate(), value: 51 },
+  ],
+  today: 51,
+  normal: { low: 45.2, high: 48.4 },
+  average: 47.3,
+  trend: "rising",
+}
+const NOTE = (content: string, stale = false) => ({
+  hasKey: true,
+  note: { content, stale, generatedAt: new Date().toISOString() },
+})
+
+async function mockDetail(
+  page: Page,
+  { history = HISTORY as unknown, note = NOTE("Resting HR is creeping up.") as unknown } = {}
+) {
+  await mockGarmin(page, {
+    wellness: { today: WELLNESS_DAY, days: [WELLNESS_DAY], normals: NORMALS },
+  })
+  await mockGet(page, /\/wellness\/history\?/, history)
+  await mockGet(page, /\/ai\/wellness-note\?/, note)
+  const posts: string[] = []
+  await page.route(`${API_BASE}/ai/wellness-note`, (route) => {
+    posts.push(route.request().postData() ?? "")
+    route.fulfill({ json: { note: { content: "Fresh note.", stale: false, generatedAt: "x" } } })
+  })
+  return posts
+}
+
+test.describe("Wellness detail", () => {
+  test.beforeEach(async ({ authedPage }) => {
+    await mockGet(authedPage, "/activities/stats", STATS_MODERATE)
+    await mockGet(authedPage, "/activities?limit=5", { items: [], total: 0 })
+    await mockGet(authedPage, /\/ai\/recommendation\?date=/, recap("Cached."))
+  })
+
+  test("desktop: tile opens a centered dialog with chart, stats and note", async ({
+    authedPage,
+  }) => {
+    await authedPage.setViewportSize({ width: 1280, height: 900 })
+    await mockDetail(authedPage)
+    await authedPage.goto("/")
+    await authedPage.getByTestId("tile-rhr").click()
+    const detail = authedPage.getByTestId("wellness-detail")
+    await expect(detail).toBeVisible()
+    await expect(detail).toContainText("Resting HR")
+    await expect(detail).toContainText("Ø 30 days")
+    await expect(detail).toContainText("45–48")
+    await expect(detail).toContainText("↑ rising")
+    await expect(detail).toContainText("Resting HR is creeping up.")
+    await expect(detail.locator(".recharts-surface")).toBeVisible()
+    const box = await detail.boundingBox()
+    pwExpect(Math.abs((box?.x ?? 0) + (box?.width ?? 0) / 2 - 640)).toBeLessThan(2)
+  })
+
+  test("phone: tile opens a bottom sheet", async ({ authedPage }) => {
+    await authedPage.setViewportSize({ width: 390, height: 844 })
+    await mockDetail(authedPage)
+    await authedPage.goto("/")
+    await authedPage.getByTestId("tile-rhr").click()
+    const box = await authedPage.getByTestId("wellness-detail").boundingBox()
+    pwExpect(Math.abs((box?.y ?? 0) + (box?.height ?? 0) - 844)).toBeLessThan(2)
+  })
+
+  test("period switch requests the new period", async ({ authedPage }) => {
+    await mockDetail(authedPage)
+    await authedPage.goto("/")
+    await authedPage.getByTestId("tile-rhr").click()
+    await expect(authedPage.getByTestId("wellness-detail")).toContainText("Ø 30 days")
+    const req = authedPage.waitForRequest(/\/wellness\/history\?.*period=90d/)
+    await authedPage.getByRole("radio", { name: "90 D" }).click()
+    await req
+  })
+
+  test("stale note triggers exactly one generation", async ({ authedPage }) => {
+    const posts = await mockDetail(authedPage, { note: NOTE("Old note.", true) })
+    await authedPage.goto("/")
+    await authedPage.getByTestId("tile-rhr").click()
+    await expect(authedPage.getByTestId("wellness-detail")).toContainText("Fresh note.")
+    await authedPage.waitForTimeout(300)
+    pwExpect(posts).toHaveLength(1)
+    pwExpect(JSON.parse(posts[0])).toMatchObject({ metric: "rhr", period: "30d", lang: "en" })
+  })
+
+  test("no data: empty state and no generation", async ({ authedPage }) => {
+    const posts = await mockDetail(authedPage, {
+      history: { ...HISTORY, points: [], today: null, normal: null, average: null, trend: null },
+      note: { hasKey: true, note: null },
+    })
+    await authedPage.goto("/")
+    await authedPage.getByTestId("tile-rhr").click()
+    await expect(authedPage.getByTestId("wellness-detail")).toContainText(
+      "No data for this period yet"
+    )
+    await authedPage.waitForTimeout(500)
+    pwExpect(posts).toHaveLength(0)
+  })
+
+  test("no Claude key: hint and no generation", async ({ authedPage }) => {
+    const posts = await mockDetail(authedPage, { note: { hasKey: false, note: null } })
+    await authedPage.goto("/")
+    await authedPage.getByTestId("tile-rhr").click()
+    await expect(authedPage.getByTestId("wellness-detail")).toContainText(
+      "Add your Claude API key in"
+    )
+    await authedPage.waitForTimeout(500)
+    pwExpect(posts).toHaveLength(0)
+  })
+
+  test("Escape closes the detail", async ({ authedPage }) => {
+    await mockDetail(authedPage)
+    await authedPage.goto("/")
+    await authedPage.getByTestId("tile-rhr").click()
+    await expect(authedPage.getByTestId("wellness-detail")).toBeVisible()
+    await authedPage.keyboard.press("Escape")
+    await expect(authedPage.getByTestId("wellness-detail")).toHaveCount(0)
+  })
+})
