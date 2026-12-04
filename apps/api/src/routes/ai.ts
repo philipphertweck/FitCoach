@@ -434,9 +434,10 @@ const aiRoutes: FastifyPluginAsyncZod = async (fastify) => {
 
   fastify.post(
     "/ai/weekly-report",
-    { schema: { body: z.object({ lang: LangSchema.default("en") }).prefault({}) } },
+    // Fastify passes a missing body as null, so the body itself is nullish
+    { schema: { body: z.object({ lang: LangSchema.default("en") }).nullish() } },
     async (request, _reply) => {
-      const { lang } = request.body
+      const lang = request.body?.lang ?? "en"
       const userId = request.user.sub
       const anthropic = await requireAnthropicClient(userId)
 
