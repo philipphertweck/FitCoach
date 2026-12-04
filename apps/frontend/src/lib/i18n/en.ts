@@ -50,6 +50,13 @@ export const en = {
     calories: "Calories",
     caloriesSplit: (active: string, resting: string) => `Active ${active} · Resting ${resting}`,
     noData: "No data",
+    restingHr: "Resting HR",
+    respiration: "Respiration",
+    spo2: "SpO2",
+    duringSleep: "During sleep",
+    inNormal: "normal",
+    aboveNormal: (n: string) => `↑ ${n} above your normal`,
+    belowNormal: (n: string) => `↓ ${n} below your normal`,
   },
   coach: {
     tileLabel: "Coach · Today",

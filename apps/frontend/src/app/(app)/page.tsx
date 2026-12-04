@@ -11,6 +11,7 @@ import { api } from "@/lib/api"
 import { syncNow, useGarminSync } from "@/lib/garmin"
 import { useI18n } from "@/lib/i18n/client"
 import { localDate } from "@/lib/utils"
+import type { WellnessMetric } from "@fitcoach/shared"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { RefreshCw } from "lucide-react"
 import Link from "next/link"
@@ -40,6 +41,7 @@ export default function HomePage() {
   })
   const importing = status?.status === "importing"
   const [syncing, setSyncing] = useState(false)
+  const [detail, setDetail] = useState<WellnessMetric | null>(null)
   const busy = status?.status === "importing" || status?.status === "syncing"
   const { data: stats } = useQuery<TrainingLoad>({
     queryKey: ["stats"],
@@ -96,6 +98,7 @@ export default function HomePage() {
             data={wellness}
             loading={!settled || wellnessLoading}
             importing={importing}
+            onOpen={setDetail}
           />
         </>
       )}

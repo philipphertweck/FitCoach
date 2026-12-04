@@ -50,6 +50,20 @@ const WELLNESS_DAY = {
   caloriesTotal: 2430,
   caloriesActive: 680,
   caloriesResting: 1750,
+  restingHeartRate: 51,
+  respirationAvg: 14.2,
+  spo2Avg: 95,
+  bodyBatteryAtWake: 74,
+}
+const NORMALS = {
+  sleep: null,
+  hrv: null,
+  battery: null,
+  stress: null,
+  rhr: { low: 45, high: 48 },
+  respiration: { low: 13, high: 15 },
+  spo2: null,
+  calories: null,
 }
 
 async function mockGarmin(
@@ -332,9 +346,9 @@ test.describe("Summary", () => {
   })
 
   test.describe("Recovery & Garmin sync", () => {
-    const wellness = { today: WELLNESS_DAY, days: [WELLNESS_DAY] }
+    const wellness = { today: WELLNESS_DAY, days: [WELLNESS_DAY], normals: NORMALS }
 
-    test("desktop: five recovery tiles and two columns", async ({ authedPage }) => {
+    test("desktop: eight recovery tiles in two rows of four", async ({ authedPage }) => {
       await authedPage.setViewportSize({ width: 1280, height: 900 })
       await mockGarmin(authedPage, { wellness })
       await authedPage.goto("/")
@@ -347,16 +361,52 @@ test.describe("Summary", () => {
       await expect(authedPage.getByTestId("tile-stress")).toContainText("24")
       await expect(authedPage.getByTestId("tile-calories")).toContainText("2,430")
       await expect(authedPage.getByTestId("tile-calories")).toContainText("Active 680")
-      const tops = await Promise.all(
-        ["sleep", "hrv", "battery", "stress", "calories"].map(async (k) => {
-          const b = await authedPage.getByTestId(`tile-${k}`).boundingBox()
-          return Math.round(b?.y ?? -1)
-        })
-      )
-      pwExpect(new Set(tops).size).toBe(1)
+      const tops = (ids: string[]) =>
+        Promise.all(
+          ids.map(async (k) => {
+            const b = await authedPage.getByTestId(`tile-${k}`).boundingBox()
+            return Math.round(b?.y ?? -1)
+          })
+        )
+      const row1 = await tops(["sleep", "hrv", "battery", "stress"])
+      const row2 = await tops(["rhr", "respiration", "spo2", "calories"])
+      pwExpect(new Set(row1).size).toBe(1)
+      pwExpect(new Set(row2).size).toBe(1)
+      pwExpect(row2[0]).toBeGreaterThan(row1[0])
       const main = await authedPage.getByTestId("main-col").boundingBox()
       const load = await authedPage.getByTestId("load-col").boundingBox()
       pwExpect(main && load && main.x + main.width <= load.x + 1).toBe(true)
+    })
+
+    test("new tiles show the deviation from the normal range", async ({ authedPage }) => {
+      await mockGarmin(authedPage, { wellness })
+      await authedPage.goto("/")
+      const rhr = authedPage.getByTestId("tile-rhr")
+      await expect(rhr).toContainText("51")
+      await expect(rhr).toContainText("↑ 3 above your normal")
+      const resp = authedPage.getByTestId("tile-respiration")
+      await expect(resp).toContainText("14.2")
+      await expect(resp).toContainText("During sleep · normal")
+      const spo2 = authedPage.getByTestId("tile-spo2")
+      await expect(spo2).toContainText("95")
+      await expect(spo2).toContainText("During sleep")
+      await expect(spo2).not.toContainText("normal")
+    })
+
+    test("missing today's value shows a dash and no deviation", async ({ authedPage }) => {
+      const today = { ...WELLNESS_DAY, restingHeartRate: null }
+      await mockGarmin(authedPage, { wellness: { today, days: [today], normals: NORMALS } })
+      await authedPage.goto("/")
+      const rhr = authedPage.getByTestId("tile-rhr")
+      await expect(rhr).toContainText("—")
+      await expect(rhr).not.toContainText("above")
+    })
+
+    test("tiles are keyboard-reachable buttons", async ({ authedPage }) => {
+      await mockGarmin(authedPage, { wellness })
+      await authedPage.goto("/")
+      await expect(authedPage.getByRole("button", { name: /Resting HR/ })).toBeVisible()
+      await expect(authedPage.getByRole("button", { name: /Sleep/ })).toBeVisible()
     })
 
     test("phone: single column", async ({ authedPage }) => {

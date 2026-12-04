@@ -50,6 +50,13 @@ export const de: Dict = {
     calories: "Kalorien",
     caloriesSplit: (active: string, resting: string) => `Aktiv ${active} · Ruhe ${resting}`,
     noData: "Keine Daten",
+    restingHr: "Ruhepuls",
+    respiration: "Atmung",
+    spo2: "SpO2",
+    duringSleep: "Im Schlaf",
+    inNormal: "normal",
+    aboveNormal: (n: string) => `↑ ${n} über deinem Normalbereich`,
+    belowNormal: (n: string) => `↓ ${n} unter deinem Normalbereich`,
   },
   coach: {
     tileLabel: "Coach · Heute",
