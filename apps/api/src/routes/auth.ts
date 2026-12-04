@@ -11,7 +11,8 @@ import { authMiddleware } from "../middleware/auth.js"
 const COOKIE_NAME = "fitcoach_token"
 const COOKIE_OPTS = {
   httpOnly: true,
-  secure: env.NODE_ENV === "production",
+  // Follows the frontend's scheme, not NODE_ENV: Safari drops Secure cookies on http://localhost (Docker quick start)
+  secure: env.FRONTEND_URL.startsWith("https://"),
   sameSite: "lax" as const,
   path: "/",
   maxAge: 60 * 60 * 24 * 30, // 30 days

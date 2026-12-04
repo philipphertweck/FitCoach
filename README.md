@@ -85,7 +85,7 @@ Migrations run automatically on every API start (`docker compose logs api` shows
 
 The browser calls the API at `NEXT_PUBLIC_API_URL`, which is **baked into the frontend at build time** (default `http://localhost:3000`). To reach FitCoach from another machine or a domain, set `NEXT_PUBLIC_API_URL` and `FRONTEND_URL` (used for CORS) in `.env` and rebuild with `docker compose up -d --build`.
 
-The Docker API runs with `NODE_ENV=production`, so the session cookie is `Secure`: anything other than `localhost` must be served over HTTPS (e.g. behind a reverse proxy). Postgres is published on `127.0.0.1` only.
+Anything other than `localhost` should be served over HTTPS (e.g. behind a reverse proxy): the session cookie is marked `Secure` exactly when `FRONTEND_URL` starts with `https://`. Postgres is published on `127.0.0.1` only.
 
 ## Configuration
 
