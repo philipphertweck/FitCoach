@@ -39,9 +39,10 @@ FitCoach pulls your activities and recovery data from Garmin, computes training 
 - **Daily recap** — a streamed "train or rest today?" recommendation on the Home screen; regenerated only when your data changes (new activity, profile edit)
 - **Coach chat** — persistent multi-turn conversation aware of your activity history and athlete profile
 - **Weekly reports** — distance, duration, heart rate, ATL/CTL and coaching notes
+- **Wellness details** — tap any recovery tile for a 7-day to 1-year chart with your personal normal range, trend and a short AI note
 - **Trends** — weekly charts for distance, duration and heart rate
 - **Training load** — ATL / CTL / TSB from a TRIMP-style session load
-- **Garmin import** — activities, sleep, HRV, Body Battery, stress and calories via a Garmin personal API key, synced automatically
+- **Garmin import** — activities, sleep, HRV, Body Battery, stress, resting heart rate, respiration, SpO2 and calories via a Garmin personal API key, synced automatically
 - **Athlete profile** — weight, height, max HR, FTP and sex for personalised advice
 - **Bring your own key** — Claude API key stored AES-256-GCM encrypted, set in the UI
 - **German & English**, light / dark / system theme
@@ -107,7 +108,7 @@ The Garmin key is not an environment variable — you paste it in Settings. `GAR
 
 1. Create a personal API key at [connect.garmin.com/app/settings/personalApiToken](https://connect.garmin.com/app/settings/personalApiToken).
 2. In FitCoach open **Settings → Garmin**, paste the key and click **Connect**. It is stored encrypted.
-3. The first import pulls **12 months of activities** and **90 days of recovery data**. It runs in the background; Home shows "Importing from Garmin…" until it is done.
+3. The first import pulls **up to 2 years of activities and recovery data**. Accounts connected before this version get the same 2-year backfill once. It runs in the background; Home shows "Importing from Garmin…" until it is done.
 
 Afterwards FitCoach syncs whenever you open Home, **at most every 15 minutes**; **Sync now** forces a sync. When the key expires, Settings asks for a new one — your data is kept and the reconnect only syncs what is new.
 
@@ -115,7 +116,7 @@ Afterwards FitCoach syncs whenever you open Home, **at most every 15 minutes**; 
 
 All activity data, wellness data, chat history and credentials live in your own Postgres database. FitCoach makes only these external calls:
 
-- **Anthropic Claude API** — recent activities, sleep, HRV, Body Battery, stress, resting heart rate, your profile and chat messages are sent to generate coaching answers. Raw Garmin payloads are never sent. See [Anthropic's privacy policy](https://www.anthropic.com/privacy).
+- **Anthropic Claude API** — recent activities, sleep, HRV, Body Battery, stress, resting heart rate, your profile and chat messages are sent to generate coaching answers. Opening a wellness detail view sends that one metric's series (up to a year, as weekly averages) with its normal range and trend. Raw Garmin payloads are never sent. See [Anthropic's privacy policy](https://www.anthropic.com/privacy).
 - **Garmin** — the data source; data is fetched and stored locally.
 - **PostHog** (optional, off unless `POSTHOG_API_KEY` is set) — usage analytics and LLM metrics. Privacy mode is forced on every Claude call, so no prompt or response content is sent. EU instance by default.
 
@@ -164,12 +165,15 @@ All routes except `/auth/*` require a valid `fitcoach_token` cookie.
 | `GET` | `/activities` | Paginated list — `limit`, `offset`, `sport`, `from`, `to` |
 | `GET` | `/activities/stats` | Current `{ atl, ctl, tsb }` |
 | `GET` | `/activities/:id` | Single activity |
-| `GET` | `/wellness?date=` | Garmin recovery data — `{ today, days }` (last 7 days) |
+| `GET` | `/wellness?date=` | Garmin recovery data — `{ today, days, normals }` (last 7 days, normal ranges from 60 days) |
+| `GET` | `/wellness/history` | Series, normal range, average and trend — `metric`, `period`, `date` |
 | `GET` | `/ai/recommendation?date=` | Stored daily recap — `{ hasKey, recap }` |
 | `POST` | `/ai/recommendation` | Stream daily recap (SSE) — body `{ date }` |
 | `POST` | `/ai/chat` | Stream chat reply (SSE) |
 | `GET` | `/ai/chat/history` | Chat history |
 | `DELETE` | `/ai/chat/history` | Clear chat history |
+| `GET` | `/ai/wellness-note` | Stored wellness note — `{ hasKey, note }`; `metric`, `period`, `date` |
+| `POST` | `/ai/wellness-note` | Generate a wellness note — body `{ metric, period, date, lang }` |
 | `POST` | `/ai/weekly-report` | Generate / return this week's report |
 | `POST` | `/garmin/connect` | Validate + store Garmin key, start initial import |
 | `GET` | `/garmin/status` | `{ connected, status, lastSyncedAt, lastError, keyExpiresAt }` |
@@ -189,8 +193,10 @@ All routes except `/auth/*` require a valid `fitcoach_token` cookie.
 ```
 users                id, email, passwordHash, createdAt
 apiKeys              userId, provider ("anthropic" | "garmin"), encryptedKey*      UNIQUE(userId, provider)
-garminSync           userId (PK), status, lastSyncedAt, lastError, keyExpiresAt, importedAt
-dailyWellness        userId, date, sleep, HRV, Body Battery, stress, resting HR, calories   UNIQUE(userId, date)
+garminSync           userId (PK), status, lastSyncedAt, lastError, keyExpiresAt, importedAt,
+                     historyBackfilledAt
+dailyWellness        userId, date, sleep, HRV, Body Battery, stress, resting HR, respiration,
+                     SpO2, calories                                              UNIQUE(userId, date)
 userProfiles         userId (PK), sex, weightKg, heightCm, maxHeartRate, ftpWatts
 activities           userId, externalId, source, sportType, startDate, duration, distance,
                      elevation, HR, pace, RPE, calories, rawData (jsonb), streamData (jsonb)
@@ -198,6 +204,8 @@ activities           userId, externalId, source, sportType, startDate, duration,
 chatHistory          userId, role, content, tokensUsed, createdAt
 dailyRecommendations userId, date, inputHash, content, tokensUsed, generatedAt    UNIQUE(userId, date)
 weeklyReports        userId, weekStart, summary, metrics (jsonb)                  UNIQUE(userId, weekStart)
+wellnessNotes        userId, metric, period, inputHash, content, tokensUsed, generatedAt
+                     UNIQUE(userId, metric, period)
 ```
 
 `*` encrypted at rest with AES-256-GCM. The schema in `apps/api/src/db/schema.ts` is the single source of truth.
