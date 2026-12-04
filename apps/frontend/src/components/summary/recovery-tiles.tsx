@@ -90,11 +90,14 @@ function Tile({
 }>) {
   const { t } = useI18n()
   const has = value !== null && value !== undefined
+  const reading = [String(value), unit].filter(Boolean).join(" ")
+  // Screen readers get the caption too: the deviation from normal is the tile's main message.
+  const spoken = has ? [reading, caption].filter(Boolean).join(", ") : t.home.noData
   return (
     <button
       type="button"
       data-testid={`tile-${id}`}
-      aria-label={`${label}: ${has ? `${String(value)}${unit ? ` ${unit}` : ""}` : t.home.noData}`}
+      aria-label={`${label}: ${spoken}`}
       onClick={() => onOpen(id)}
       className={`rounded-[20px] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${className ?? ""}`}
     >

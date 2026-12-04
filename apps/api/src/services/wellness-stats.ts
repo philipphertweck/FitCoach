@@ -39,7 +39,7 @@ export function trend(points: Point[], sd: number | null): Trend | null {
   const my = mean(ys)
   const sxx = xs.reduce((a, x) => a + (x - mx) ** 2, 0)
   const slope = sxx === 0 ? 0 : xs.reduce((a, x, i) => a + (x - mx) * (ys[i] - my), 0) / sxx
-  const change = slope * xs[xs.length - 1] // xs[0] is 0
+  const change = slope * (xs.at(-1) ?? 0) // xs[0] is 0
   const ref = sd && sd > 0 ? sd : popSd(ys)
   if (ref === 0 || Math.abs(change) <= 0.5 * ref) return "stable"
   return change > 0 ? "rising" : "falling"

@@ -144,37 +144,7 @@ function Body({ metric, date }: Readonly<{ metric: WellnessMetric; date: string 
         <p className="py-8 text-center text-sm text-muted-foreground">{t.detail.noData}</p>
       ) : (
         <div className="h-[160px]" aria-hidden="true">
-          {h && (
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={h.points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-                <XAxis
-                  dataKey="date"
-                  tickFormatter={shortDate}
-                  tick={{ fontSize: 10 }}
-                  minTickGap={40}
-                  tickLine={false}
-                  axisLine={false}
-                />
-                <YAxis domain={["auto", "auto"]} hide />
-                {h.normal && (
-                  <ReferenceArea
-                    y1={h.normal.low}
-                    y2={h.normal.high}
-                    fill={color}
-                    fillOpacity={0.12}
-                    stroke="none"
-                  />
-                )}
-                <Line
-                  dataKey="value"
-                  stroke={color}
-                  strokeWidth={2}
-                  dot={false}
-                  isAnimationActive={false}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          )}
+          {h && <DetailChart history={h} color={color} shortDate={shortDate} />}
         </div>
       )}
 
@@ -196,25 +166,74 @@ function Body({ metric, date }: Readonly<{ metric: WellnessMetric; date: string 
         <div className="rounded-xl bg-metric-coach/10 p-3 text-sm leading-relaxed">
           <MetricLabel color="coach">{t.detail.coach(t.detail.periods[period])}</MetricLabel>
           <div className="mt-1">
-            {!note.data.hasKey ? (
-              <p>
-                {t.coach.addKeyIn}{" "}
-                <Link href="/settings" className="font-medium underline">
-                  {t.nav.settings}
-                </Link>
-              </p>
-            ) : generated.isError ? (
-              <p className="text-destructive">{t.detail.failed}</p>
-            ) : needsNote && note.data.note?.stale !== true ? (
-              <p className="text-muted-foreground">{t.detail.writing}</p>
-            ) : (
-              <p>{note.data.note?.content}</p>
-            )}
+            <NoteText
+              data={note.data}
+              failed={generated.isError}
+              writing={needsNote && note.data.note?.stale !== true}
+            />
           </div>
         </div>
       )}
     </div>
   )
+}
+
+function DetailChart({
+  history: h,
+  color,
+  shortDate,
+}: Readonly<{ history: History; color: string; shortDate: (d: string) => string }>) {
+  return (
+    <ResponsiveContainer width="100%" height="100%">
+      <LineChart data={h.points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+        <XAxis
+          dataKey="date"
+          tickFormatter={shortDate}
+          tick={{ fontSize: 10 }}
+          minTickGap={40}
+          tickLine={false}
+          axisLine={false}
+        />
+        <YAxis domain={["auto", "auto"]} hide />
+        {h.normal && (
+          <ReferenceArea
+            y1={h.normal.low}
+            y2={h.normal.high}
+            fill={color}
+            fillOpacity={0.12}
+            stroke="none"
+          />
+        )}
+        <Line
+          dataKey="value"
+          stroke={color}
+          strokeWidth={2}
+          dot={false}
+          isAnimationActive={false}
+        />
+      </LineChart>
+    </ResponsiveContainer>
+  )
+}
+
+function NoteText({
+  data,
+  failed,
+  writing,
+}: Readonly<{ data: NoteResponse; failed: boolean; writing: boolean }>) {
+  const { t } = useI18n()
+  if (!data.hasKey)
+    return (
+      <p>
+        {t.coach.addKeyIn}{" "}
+        <Link href="/settings" className="font-medium underline">
+          {t.nav.settings}
+        </Link>
+      </p>
+    )
+  if (failed) return <p className="text-destructive">{t.detail.failed}</p>
+  if (writing) return <p className="text-muted-foreground">{t.detail.writing}</p>
+  return <p>{data.note?.content}</p>
 }
 
 function Stat({ value, label }: Readonly<{ value: string; label: string }>) {

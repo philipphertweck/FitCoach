@@ -20,11 +20,19 @@ const r = (n: number) => String(Math.round(n * 10) / 10)
 
 export function buildWellnessNotePrompt(input: NoteInput): string {
   const unit = input.unit ? ` ${input.unit}` : ""
+  const metric = input.unit ? `${NAME[input.metric]} (unit: ${input.unit})` : NAME[input.metric]
+  const today =
+    input.today == null
+      ? "not final yet or missing (series ends before today)"
+      : r(input.today) + unit
+  const normal = input.normal
+    ? `${r(input.normal.low)}–${r(input.normal.high)}${unit}`
+    : "not enough data yet"
   return [
-    `Metric: ${NAME[input.metric]}${unit ? ` (unit:${unit})` : ""}`,
+    `Metric: ${metric}`,
     `Period: ${PERIOD[input.period]}`,
-    `Today: ${input.today == null ? "not final yet or missing (series ends before today)" : r(input.today) + unit}`,
-    `Personal normal range (last 60 days): ${input.normal ? `${r(input.normal.low)}–${r(input.normal.high)}${unit}` : "not enough data yet"}`,
+    `Today: ${today}`,
+    `Personal normal range (last 60 days): ${normal}`,
     `Trend over the period: ${input.trend ?? "unknown"}`,
     "Series:",
     ...input.series.map((p) => `${p.date}: ${r(p.value)}`),

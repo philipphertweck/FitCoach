@@ -405,7 +405,9 @@ test.describe("Summary", () => {
     test("tiles are keyboard-reachable buttons", async ({ authedPage }) => {
       await mockGarmin(authedPage, { wellness })
       await authedPage.goto("/")
-      await expect(authedPage.getByRole("button", { name: /Resting HR/ })).toBeVisible()
+      await expect(
+        authedPage.getByRole("button", { name: "Resting HR: 51 bpm, ↑ 3 above your normal" })
+      ).toBeVisible()
       await expect(authedPage.getByRole("button", { name: /Sleep/ })).toBeVisible()
     })
 
