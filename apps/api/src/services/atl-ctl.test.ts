@@ -22,6 +22,7 @@ function makeActivity(overrides: Partial<Activity> = {}): Activity {
     calories: null,
     rawData: null,
     rawDataHash: null,
+    streamData: null,
     aiInsight: null,
     createdAt: new Date(),
     ...overrides,

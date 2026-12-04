@@ -93,6 +93,13 @@ describe("ai routes language", () => {
     expect(h.create.mock.calls[0][0].system).toBe(withLanguage(SYSTEM_PROMPT, "en"))
   })
 
+  it("weekly-report without a body defaults lang to en", async () => {
+    h.create.mockResolvedValueOnce({ content: [{ type: "text", text: "ok" }] })
+    await (await app()).inject({ method: "POST", url: "/ai/weekly-report" })
+    expect(h.create).toHaveBeenCalledOnce()
+    expect(h.create.mock.calls[0][0].system).toBe(withLanguage(SYSTEM_PROMPT, "en"))
+  })
+
   it("recap input hash does not depend on lang", async () => {
     const hashes: string[] = []
     for (const lang of ["de", "en"]) {

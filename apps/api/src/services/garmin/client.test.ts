@@ -86,9 +86,9 @@ describe("client.get 429 handling", () => {
   it("reads an HTTP-date Retry-After; without the header retryAfterMs is undefined", async () => {
     const at = new Date(Date.now() + 300_000).toUTCString()
     fetchMock.mockResolvedValueOnce(res(200, jwt(inHours(24)))).mockResolvedValueOnce(limited(at))
-    const err = await createGarminClient(KEY)
+    const err = (await createGarminClient(KEY)
       .get("/x")
-      .catch((e) => e)
+      .catch((e) => e)) as GarminError
     expect(err.retryAfterMs).toBeGreaterThan(290_000)
     fetchMock.mockResolvedValueOnce(limited())
     expect(
