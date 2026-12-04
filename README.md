@@ -1,34 +1,14 @@
 # FitCoach
 
-[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=ockiphertweck_FitCoach&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=ockiphertweck_FitCoach)
 [![Tests](https://github.com/ockiphertweck/FitCoach/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/ockiphertweck/FitCoach/actions/workflows/test.yml)
 [![E2E Tests](https://github.com/ockiphertweck/FitCoach/actions/workflows/e2e.yml/badge.svg?branch=main)](https://github.com/ockiphertweck/FitCoach/actions/workflows/e2e.yml)
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=ockiphertweck_FitCoach&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=ockiphertweck_FitCoach)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Node ≥ 22](https://img.shields.io/badge/node-%E2%89%A522-brightgreen)
 
-**Self-hosted AI training coach powered by Garmin and Claude.**
+**A self-hosted AI training coach for your Garmin data, powered by Claude.**
 
-FitCoach connects to your Garmin account, computes training load metrics (ATL/CTL/TSB), and uses the Anthropic Claude API to deliver personalised coaching — a daily recap, an interactive chat, and weekly reports. Everything runs on your own hardware: your data is stored in your own database, and only the context needed for a coaching answer is sent to the Claude API (see [Data Privacy](#data-privacy)).
-
-> A self-hosted alternative to TrainingPeaks AI features — no subscription, no vendor lock-in, bring your own Claude API key.
-
----
-
-## Features
-
-- **Daily recap** — a "train or rest today?" recap that loads automatically on the Home screen, streamed from Claude, and refreshes when your training data changes (new activity, profile edit)
-- **AI Coach chat** — persistent multi-turn conversation with Claude, aware of your activity history and athlete profile
-- **Weekly reports** — AI-generated summary with distance, duration, HR, ATL/CTL, and coaching notes
-- **Trends** — interactive weekly trend charts for distance, duration, and heart rate
-- **Training load** — ATL / CTL / TSB computed from TRIMP (same methodology as TrainingPeaks)
-- **Garmin data source** — activities, sleep, HRV, Body Battery, stress and calories via the Garmin Personal API, pulled automatically when you open Home
-- **Athlete profile** — weight, height, max HR, FTP, sex — passed to Claude for personalised advice
-- **BYOK** — Claude API key stored AES-256-GCM encrypted; set it in Settings without redeploying
-- **Appearance** — light, dark or system theme
-- **Language** — German or English (follows the browser, switchable in Settings); the coach answers in the chosen language
-- **Single-user** — first registered account locks the instance; designed for personal self-hosting
-
----
-
-## Screenshots
+FitCoach pulls your activities and recovery data from Garmin, computes training load (ATL / CTL / TSB) and uses the Anthropic Claude API to give you a daily "train or rest?" recap, an interactive coaching chat and weekly reports. It runs on your own hardware, stores everything in your own Postgres, and you bring your own Claude API key — no subscription, no vendor lock-in.
 
 | Home | Coach |
 |---|---|
@@ -38,13 +18,38 @@ FitCoach connects to your Garmin account, computes training load metrics (ATL/CT
 |---|---|
 | ![Trends](screenshots/trends.png) | ![Settings](screenshots/settings.png) |
 
+## Contents
+
+- [Features](#features)
+- [Quick start](#quick-start)
+- [Configuration](#configuration)
+- [Connecting Garmin](#connecting-garmin)
+- [Data privacy](#data-privacy)
+- [How it works](#how-it-works)
+- [Development](#development)
+- [Contributing](#contributing)
+- [Security](#security)
+- [Disclaimer](#disclaimer)
+- [License](#license)
+
 ---
 
-## Getting Started
+## Features
 
-**Prerequisites:** Git and Docker with Compose v2 for both options. For local development also Node.js ≥ 22 and pnpm ≥ 10 (`corepack enable` gives you the pinned pnpm version).
+- **Daily recap** — a streamed "train or rest today?" recommendation on the Home screen; regenerated only when your data changes (new activity, profile edit)
+- **Coach chat** — persistent multi-turn conversation aware of your activity history and athlete profile
+- **Weekly reports** — distance, duration, heart rate, ATL/CTL and coaching notes
+- **Trends** — weekly charts for distance, duration and heart rate
+- **Training load** — ATL / CTL / TSB from a TRIMP-style session load
+- **Garmin import** — activities, sleep, HRV, Body Battery, stress and calories via a Garmin personal API key, synced automatically
+- **Athlete profile** — weight, height, max HR, FTP and sex for personalised advice
+- **Bring your own key** — Claude API key stored AES-256-GCM encrypted, set in the UI
+- **German & English**, light / dark / system theme
+- **Single-user by design** — the first account locks the instance
 
-### 1. Clone and configure
+## Quick start
+
+**Requirements:** Git, Docker with Compose v2, a [Garmin personal API key](#connecting-garmin) and an [Anthropic API key](https://console.anthropic.com/).
 
 ```bash
 git clone https://github.com/ockiphertweck/FitCoach.git
@@ -57,222 +62,101 @@ Fill in three values in `.env` (everything else can stay as it is):
 ```bash
 openssl rand -base64 32   # → JWT_SECRET
 openssl rand -base64 32   # → API_KEY_ENCRYPTION_KEY
-openssl rand -hex 16      # → DB_PASSWORD, and put the same value in place of "changeme" in DATABASE_URL
+openssl rand -hex 16      # → DB_PASSWORD, and replace "changeme" in DATABASE_URL with the same value
 ```
 
-`DB_PASSWORD` is embedded in a URL, so stick to letters and digits. Postgres applies it only when its volume is first created; changing it later needs `docker compose down -v`, which wipes the data.
-
-### 2a. Local development (hot reload)
-
-```bash
-docker compose up postgres -d    # Postgres on 127.0.0.1:5432
-pnpm install
-pnpm --filter api db:migrate
-pnpm dev                         # API on :3000, frontend on :3001
-```
-
-`pnpm dev` builds `packages/shared` first, then starts both apps. If port 5432 is already used by another Postgres, stop that one or change the published port in `docker-compose.yml` and `DATABASE_URL`.
-
-### 2b. Full Docker stack
+Then start the stack:
 
 ```bash
 docker compose up -d --build     # or ./setup.sh, which checks Docker and .env first
 ```
 
-The API container applies pending database migrations on every start (`docker compose logs api` shows "Migrations applied"). Postgres is published on `127.0.0.1` only.
+Migrations run automatically on every API start (`docker compose logs api` shows "Migrations applied").
 
-The browser calls the API at `NEXT_PUBLIC_API_URL`, which is **baked into the frontend at build time** and defaults to `http://localhost:3000`. To use FitCoach from another machine or under a domain, set `NEXT_PUBLIC_API_URL` (e.g. `https://fitcoach-api.example.com`) and `FRONTEND_URL` (e.g. `https://fitcoach.example.com`, used for CORS) in `.env`, then rebuild with `docker compose up -d --build`. The Docker API runs with `NODE_ENV=production`, so the session cookie is `Secure`: anything other than `localhost` must be served over HTTPS.
+**First run:**
 
-### 3. First run
+1. Open **http://localhost:3001** — you are sent to **/setup** to create your account. This locks the instance; further sign-ups are refused.
+2. **Settings → Claude API Key** — paste your Anthropic key.
+3. **Settings → Garmin** — connect your account.
+4. **Settings → Athlete Profile** — fill in weight, height, max HR, FTP and sex.
+5. Open **Home** — once the Garmin import is done, the daily recap appears.
 
-1. Open **http://localhost:3001**. You are sent to **/setup** to create your account. The first account locks the instance: FitCoach is single-user and refuses further sign-ups.
-2. **Settings → Claude API Key**: paste your Anthropic key (stored encrypted). Alternatively set `CLAUDE_API_KEY` in `.env` as an instance-wide fallback.
-3. **Settings → Garmin**: connect your account (see [Connecting Garmin](#connecting-garmin)).
-4. **Settings → Athlete Profile**: fill in weight, height, max HR, FTP and sex so Claude can personalise its advice.
-5. Open **Home**: once the Garmin import has finished, the daily recap appears.
+### Running on a server
 
----
+The browser calls the API at `NEXT_PUBLIC_API_URL`, which is **baked into the frontend at build time** (default `http://localhost:3000`). To reach FitCoach from another machine or a domain, set `NEXT_PUBLIC_API_URL` and `FRONTEND_URL` (used for CORS) in `.env` and rebuild with `docker compose up -d --build`.
 
-## Environment Variables
+The Docker API runs with `NODE_ENV=production`, so the session cookie is `Secure`: anything other than `localhost` must be served over HTTPS (e.g. behind a reverse proxy). Postgres is published on `127.0.0.1` only.
+
+## Configuration
 
 | Variable | Required | Description |
 |---|---|---|
-| `JWT_SECRET` | ✅ | JWT signing secret (≥ 32 chars) — `openssl rand -base64 32` |
-| `API_KEY_ENCRYPTION_KEY` | ✅ | AES-256-GCM key (≥ 32 chars) — `openssl rand -base64 32` |
-| `DB_PASSWORD` | ✅ | PostgreSQL password — letters and digits only, e.g. `openssl rand -hex 16` |
-| `DATABASE_URL` | ✅ | Postgres connection string for `pnpm dev` / `db:migrate` on the host (`localhost:5432`). The Docker API container overrides it to reach the `postgres` service. |
-| `CLAUDE_API_KEY` | optional | Instance-wide fallback Claude key; usually set in Settings instead |
-| `POSTHOG_API_KEY` | optional | Usage analytics — disabled if omitted |
-| `POSTHOG_HOST` | optional | Defaults to `https://eu.i.posthog.com` |
-| `FRONTEND_URL` | optional | Frontend origin allowed by CORS — defaults to `http://localhost:3001` |
-| `NEXT_PUBLIC_API_URL` | optional | API URL the browser calls, read when the frontend is **built** — defaults to `http://localhost:3000` |
+| `JWT_SECRET` | ✅ | JWT signing secret (≥ 32 chars) |
+| `API_KEY_ENCRYPTION_KEY` | ✅ | AES-256-GCM key for stored API keys (≥ 32 chars) |
+| `DB_PASSWORD` | ✅ | Postgres password — letters and digits only (it is embedded in a URL). Applied only when the volume is first created; changing it later needs `docker compose down -v`, which wipes the data. |
+| `DATABASE_URL` | ✅ | Connection string used on the host (`pnpm dev`, `db:migrate`). The Docker API container overrides it. |
+| `CLAUDE_API_KEY` | – | Instance-wide fallback Claude key; usually set in Settings instead |
+| `FRONTEND_URL` | – | Frontend origin allowed by CORS (default `http://localhost:3001`) |
+| `NEXT_PUBLIC_API_URL` | – | API URL the browser calls, read at **build** time (default `http://localhost:3000`) |
+| `POSTHOG_API_KEY` | – | Optional usage analytics; disabled if unset |
+| `POSTHOG_HOST` | – | Default `https://eu.i.posthog.com` |
 
-The Garmin key is **not** an environment variable: you paste it in Settings (see below). `GARMIN_API_KEY` in `.env.example` is only read by the dev script `pnpm --filter api garmin:probe`, which prints Garmin response shapes.
-
----
+The Garmin key is not an environment variable — you paste it in Settings. `GARMIN_API_KEY` in `.env.example` is only used by the dev script `pnpm --filter api garmin:probe`.
 
 ## Connecting Garmin
 
-1. Create a personal API key at [connect.garmin.com/app/settings/personalApiToken](https://connect.garmin.com/app/settings/personalApiToken)
-2. Open FitCoach → **Settings** → **Garmin**, paste the key and click **Connect**. It is stored AES-256-GCM encrypted.
-3. The first import pulls the last **12 months of activities** and **90 days of recovery data** (sleep, HRV, Body Battery, stress, calories). It runs in the background; Home shows "Importing from Garmin…" until it is done.
+1. Create a personal API key at [connect.garmin.com/app/settings/personalApiToken](https://connect.garmin.com/app/settings/personalApiToken).
+2. In FitCoach open **Settings → Garmin**, paste the key and click **Connect**. It is stored encrypted.
+3. The first import pulls **12 months of activities** and **90 days of recovery data**. It runs in the background; Home shows "Importing from Garmin…" until it is done.
 
-After that, data is pulled whenever you open Home (or return to the tab), **at most every 15 minutes**; **Sync now** forces it. When the key expires, Settings shows "Key invalid or expired" with a field to paste a new one — your data is kept and the reconnect runs a normal incremental sync, not a full re-import.
+Afterwards FitCoach syncs whenever you open Home, **at most every 15 minutes**; **Sync now** forces a sync. When the key expires, Settings asks for a new one — your data is kept and the reconnect only syncs what is new.
 
----
+## Data privacy
 
-## Architecture
+All activity data, wellness data, chat history and credentials live in your own Postgres database. FitCoach makes only these external calls:
 
-```
-┌──────────────────────────────────────────────────────────────────────────┐
-│                              docker compose                              │
-│                                                                          │
-│  ┌────────────────┐   HTTP/SSE   ┌─────────────────┐                    │
-│  │   Frontend     │ ──────────▶  │      API         │  ┌─────────────┐  │
-│  │  Next.js 15    │              │  Fastify v5      │  │ PostgreSQL  │  │
-│  │  React 19      │ ◀── stream ─ │  Zod + Drizzle   │──│  pg16 +     │  │
-│  │  port 3001     │              │  port 3000       │  │  pgvector   │  │
-│  └────────────────┘              └────────┬─────────┘  └─────────────┘  │
-│                                           │                              │
-│                                ┌──────────┴──────────┐                  │
-│                                ▼                     ▼                  │
-│                       ┌──────────────┐     ┌──────────────┐            │
-│                       │  Garmin API  │     │  Claude API  │            │
-│                       │  Personal    │     │  (BYOK)      │            │
-│                       │  API key     │     │  Streaming   │            │
-│                       └──────────────┘     └──────────────┘            │
-└──────────────────────────────────────────────────────────────────────────┘
-```
+- **Anthropic Claude API** — recent activities, sleep, HRV, Body Battery, stress, resting heart rate, your profile and chat messages are sent to generate coaching answers. Raw Garmin payloads are never sent. See [Anthropic's privacy policy](https://www.anthropic.com/privacy).
+- **Garmin** — the data source; data is fetched and stored locally.
+- **PostHog** (optional, off unless `POSTHOG_API_KEY` is set) — usage analytics and LLM metrics. Privacy mode is forced on every Claude call, so no prompt or response content is sent. EU instance by default.
 
-**AI streaming request lifecycle:**
+To delete everything: `docker compose down -v`.
 
-1. Browser `POST /ai/recommendation` (body `{ date }`) with session cookie
-2. API verifies JWT, decrypts the user's Claude key (AES-256-GCM)
-3. Queries Postgres for 42 days of activities, computes ATL/CTL/TSB, builds a structured prompt
-4. Opens an Anthropic streaming request, forwards `data:` SSE chunks on the same HTTP response
-5. Frontend reads via `ReadableStream`, appends each delta to React state → `react-markdown` renders live
-6. After stream ends, the recap + token counts are stored in `daily_recommendations` (keyed by date and an input hash, so it is only regenerated when your data changes)
-
----
-
-## Monorepo Structure
+## How it works
 
 ```
-fitcoach/
-├── apps/
-│   ├── api/               # Fastify REST + SSE API
-│   │   ├── src/
-│   │   │   ├── db/        # Drizzle ORM client & schema
-│   │   │   ├── middleware/ # JWT auth hook
-│   │   │   ├── routes/    # activities · ai · auth · garmin · settings · wellness
-│   │   │   └── services/  # atl-ctl · daily-recap · encryption · streams · wellness
-│   │   │       └── garmin/ # client · sync · mappers · fit (FIT download)
-│   │   └── drizzle/       # SQL migration files
-│   └── frontend/          # Next.js 15 App Router
-│       └── src/
-│           ├── app/       # Route segments: activities · trends · coach · settings
-│           ├── components/ # shadcn/ui primitives + shared Markdown renderer
-│           └── lib/       # Typed API client + SSE streaming helper + Garmin auto-sync
-├── packages/
-│   └── shared/            # Zod schemas shared between API and frontend
-├── db/
-│   └── init.sql           # pgvector / pgcrypto bootstrap
-└── docker-compose.yml
+Browser ──HTTP/SSE──▶ API (Fastify) ──▶ PostgreSQL (pg16 + pgvector)
+ Next.js 15            Zod + Drizzle  ──▶ Garmin API   (personal API key)
+ port 3001             port 3000      ──▶ Claude API   (your key, streaming)
 ```
 
----
+| Layer | Stack |
+|---|---|
+| Frontend | Next.js 15 (App Router), React 19, TanStack Query, shadcn/ui |
+| API | Fastify v5, `fastify-type-provider-zod`, Drizzle ORM, `jose` JWT in an HTTP-only cookie |
+| Database | PostgreSQL 16 with pgvector |
+| Shared | Zod schemas in `packages/shared`, used by API and frontend |
+| Tooling | pnpm workspaces, Biome, Vitest, Playwright |
 
-## Tech Stack & Key Design Decisions
+**Daily recap lifecycle:** the browser posts `{ date }` → the API verifies the session and decrypts your Claude key → loads 42 days of activities and computes ATL/CTL/TSB → streams Claude's answer back as Server-Sent Events → stores the recap keyed by date and an input hash, so it is only regenerated when your data changes.
 
-### Fastify v5 + `fastify-type-provider-zod`
+### Training load
 
-`fastify-type-provider-zod` bridges Fastify's validation pipeline with Zod — the same schema that defines TypeScript types also validates requests at runtime, with no duplication. Fastify v5 uses native async/await throughout and has measurably lower latency than Express.
+Session load is `durationHours × intensity`, where intensity is RPE (1–10), else average heart rate ÷ 10, else 5. ATL and CTL are exponentially weighted moving averages walked day by day, so rest days decay both:
 
-### Drizzle ORM over Prisma
+| Metric | Window | Meaning |
+|---|---|---|
+| ATL — Acute Training Load | 7 days (α = 0.25) | Short-term fatigue |
+| CTL — Chronic Training Load | 42 days (α ≈ 0.046) | Long-term fitness |
+| TSB — Training Stress Balance | CTL − ATL | Form: > +5 fresh, < −10 accumulating fatigue |
 
-Drizzle is a pure query builder — zero runtime overhead, no code generation, no separate schema language. The schema in `apps/api/src/db/schema.ts` is the single source of truth; Drizzle Kit infers migrations from it. Result types are plain TypeScript objects.
-
-### SSE over WebSockets for streaming
-
-LLM output is unidirectional (server → client), which makes Server-Sent Events the right fit — no upgrade negotiation, works through most proxies, and the client is ~40 lines of `fetch` + `ReadableStream` with no dependencies. `X-Accel-Buffering: no` disables proxy buffering in production.
-
-### JWT in HTTP-only cookie
-
-- `httpOnly: true` — inaccessible to JavaScript; prevents XSS theft
-- `secure: true` in production — HTTPS only
-- `sameSite: "lax"` — blocks cross-site POST (CSRF protection)
-- Verified with `jose` (ESM-native, no `node:crypto` shims needed)
-
-### AES-256-GCM for credential storage
-
-User-supplied API keys are encrypted before hitting the database. Each `encrypt()` call uses a fresh random 12-byte IV; the GCM auth tag rejects tampered ciphertexts at decryption. The encryption key never touches the database.
-
-### pgvector included
-
-The Postgres image includes `pgvector` for potential semantic search over activity data without a separate vector database.
-
-### Biome over ESLint + Prettier
-
-One Rust-based tool, one config file, zero conflicts between linter and formatter.
-
----
-
-## Data Model
-
-```
-users              id, email, passwordHash, createdAt
-apiKeys            userId → users, provider ("anthropic" | "garmin"), encryptedKey*  — UNIQUE(userId, provider)
-garminSync         userId → users (PK), status, lastSyncedAt, lastError, keyExpiresAt, importedAt
-dailyWellness      userId → users, date, sleep score/duration/stages, sleepStart/End, HRV,
-                   Body Battery (overnight charge, at wake, current), stress, resting HR,
-                   calories  — UNIQUE(userId, date)
-userProfiles       userId → users (PK), sex, weightKg, heightCm, maxHeartRate, ftpWatts
-activities         userId → users, externalId, source, sportType, startDate,
-                   duration, distance, elevation, HR, pace, RPE, calories,
-                   rawData (jsonb), streamData (jsonb, parsed FIT)  — UNIQUE(userId, externalId, source)
-chatHistory        userId → users, role, content, tokensUsed, createdAt
-dailyRecommendations userId → users, date, inputHash, content, tokensUsed, generatedAt  — UNIQUE(userId, date)
-weeklyReports      userId → users, weekStart, summary, metrics (jsonb)  — UNIQUE(userId, weekStart)
-```
-
-`*` encrypted at rest with AES-256-GCM
-
-**Notable choices:**
-- `rawData jsonb` preserves the full source payload — new fields can be surfaced without a schema migration
-- `UNIQUE(userId, externalId, source)` on activities enables safe upsert from repeated syncs
-- `userProfiles` is a separate table (not columns on `users`) so it can be left entirely empty without nulls polluting the users row
-
----
-
-## Training Science — ATL / CTL / TSB
-
-FitCoach models training load using **TRIMP** (Training Impulse) — the same methodology behind TrainingPeaks.
-
-**Session load:**
-```
-sessionLoad = durationHours × intensity
-```
-`intensity` priority: RPE (1–10) → avg heart rate ÷ 10 → 5 (default)
-
-**ATL and CTL** are Exponentially Weighted Moving Averages walked day-by-day (so rest days correctly decay both values):
-
-| Metric | Window | Alpha | Meaning |
-|---|---|---|---|
-| ATL — Acute Training Load | 7 days | 0.25 | Short-term fatigue |
-| CTL — Chronic Training Load | 42 days | ≈ 0.046 | Long-term fitness |
-| TSB — Training Stress Balance | CTL − ATL | — | Form / freshness |
-
-TSB > +5 → fresh. TSB < −10 → accumulating fatigue.
-
----
-
-## API Reference
+<details>
+<summary><strong>API reference</strong></summary>
 
 All routes except `/auth/*` require a valid `fitcoach_token` cookie.
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/auth/status` | First-run check — returns `{ setup: boolean }` |
+| `GET` | `/auth/status` | First-run check — `{ setup: boolean }` |
 | `POST` | `/auth/setup` | Create account + set session cookie |
 | `POST` | `/auth/login` | Validate credentials + set session cookie |
 | `POST` | `/auth/logout` | Clear session cookie |
@@ -281,13 +165,13 @@ All routes except `/auth/*` require a valid `fitcoach_token` cookie.
 | `GET` | `/activities/stats` | Current `{ atl, ctl, tsb }` |
 | `GET` | `/activities/:id` | Single activity |
 | `GET` | `/wellness?date=` | Garmin recovery data — `{ today, days }` (last 7 days) |
-| `GET` | `/ai/recommendation?date=` | Stored daily recap — returns `{ hasKey, recap }` (`recap` includes `stale`) |
+| `GET` | `/ai/recommendation?date=` | Stored daily recap — `{ hasKey, recap }` |
 | `POST` | `/ai/recommendation` | Stream daily recap (SSE) — body `{ date }` |
 | `POST` | `/ai/chat` | Stream chat reply (SSE) |
 | `GET` | `/ai/chat/history` | Chat history |
 | `DELETE` | `/ai/chat/history` | Clear chat history |
 | `POST` | `/ai/weekly-report` | Generate / return this week's report |
-| `POST` | `/garmin/connect` | Validate + store Garmin Personal API key, start initial import |
+| `POST` | `/garmin/connect` | Validate + store Garmin key, start initial import |
 | `GET` | `/garmin/status` | `{ connected, status, lastSyncedAt, lastError, keyExpiresAt }` |
 | `POST` | `/garmin/sync` | Incremental sync (15 min gate; body `{ force }`) |
 | `DELETE` | `/garmin/key` | Remove Garmin key + sync state (data kept) |
@@ -297,51 +181,92 @@ All routes except `/auth/*` require a valid `fitcoach_token` cookie.
 | `GET` | `/settings/profile` | Athlete profile |
 | `PUT` | `/settings/profile` | Update athlete profile |
 
----
+</details>
+
+<details>
+<summary><strong>Data model</strong></summary>
+
+```
+users                id, email, passwordHash, createdAt
+apiKeys              userId, provider ("anthropic" | "garmin"), encryptedKey*      UNIQUE(userId, provider)
+garminSync           userId (PK), status, lastSyncedAt, lastError, keyExpiresAt, importedAt
+dailyWellness        userId, date, sleep, HRV, Body Battery, stress, resting HR, calories   UNIQUE(userId, date)
+userProfiles         userId (PK), sex, weightKg, heightCm, maxHeartRate, ftpWatts
+activities           userId, externalId, source, sportType, startDate, duration, distance,
+                     elevation, HR, pace, RPE, calories, rawData (jsonb), streamData (jsonb)
+                     UNIQUE(userId, externalId, source)
+chatHistory          userId, role, content, tokensUsed, createdAt
+dailyRecommendations userId, date, inputHash, content, tokensUsed, generatedAt    UNIQUE(userId, date)
+weeklyReports        userId, weekStart, summary, metrics (jsonb)                  UNIQUE(userId, weekStart)
+```
+
+`*` encrypted at rest with AES-256-GCM. The schema in `apps/api/src/db/schema.ts` is the single source of truth.
+
+</details>
 
 ## Development
 
-```bash
-# Start only the database
-docker compose up postgres -d
-
-# API (hot reload) + frontend (hot reload)
-pnpm dev
-
-# Full Docker stack
-docker compose up -d --build
-```
-
-**Other tools:**
+**Requirements:** Node.js ≥ 22 and pnpm ≥ 10 (`corepack enable` gives you the pinned version), plus Docker for Postgres.
 
 ```bash
-pnpm --filter api db:generate   # generate migration after schema change
-pnpm --filter api db:migrate    # apply pending migrations
-pnpm --filter api db:studio     # Drizzle Studio — visual DB browser (localhost:4983)
-pnpm --filter api test          # run unit tests
-pnpm --filter api test:coverage # coverage report → apps/api/coverage/index.html
+cp .env.example .env              # fill in as described in Quick start
+docker compose up postgres -d     # Postgres on 127.0.0.1:5432
+pnpm install
+pnpm --filter api db:migrate
+pnpm dev                          # API on :3000, frontend on :3001, both with hot reload
 ```
 
----
+If port 5432 is taken by another Postgres, stop it or change the published port in `docker-compose.yml` and `DATABASE_URL`.
 
-## Data Privacy
+| Command | What it does |
+|---|---|
+| `pnpm test` | Unit tests (shared + API, Vitest) |
+| `pnpm --filter api test:coverage` | API tests with coverage → `apps/api/coverage/index.html` |
+| `pnpm test:e2e` | Playwright end-to-end tests |
+| `pnpm lint` / `pnpm lint:fix` | Biome lint + format check / autofix |
+| `pnpm --filter api tsc --noEmit` | Type check the API |
+| `pnpm --filter api db:generate` | Generate a migration after changing `schema.ts` |
+| `pnpm --filter api db:studio` | Drizzle Studio at localhost:4983 |
 
-FitCoach is **fully self-hosted** — all activity data, wellness data, chat history, and credentials live in your local PostgreSQL database. The only external calls are:
+### Project layout
 
-- **Anthropic Claude API** — recent activities, sleep, HRV, Body Battery, stress and resting heart rate, plus chat messages, are sent to generate coaching responses. [Anthropic privacy policy](https://www.anthropic.com/privacy).
-- **Garmin** — the data source: activities and daily wellness are fetched and stored locally.
-- **PostHog** (optional) — usage analytics and LLM metrics only. Privacy mode is forced on every Claude call, so PostHog receives no prompt or response content. EU instance by default.
-
-**To delete all data:** `docker compose down -v`
-
----
+```
+apps/
+  api/                 Fastify REST + SSE API
+    src/routes/        HTTP layer only — validation and orchestration
+    src/services/      business logic (training load, recap, encryption, garmin/ sync)
+    src/db/            Drizzle client + schema.ts
+    drizzle/           generated SQL migrations
+  frontend/            Next.js App Router app
+    src/app/           pages: home, activities, trends, coach, settings
+    src/components/    shadcn/ui primitives + app components
+    src/lib/           typed API client, SSE helper, i18n
+    e2e/               Playwright tests
+packages/shared/       Zod schemas shared by API and frontend
+db/init.sql            pgvector / pgcrypto bootstrap
+```
 
 ## Contributing
 
-Issues and PRs are welcome. Please open an issue before starting significant work.
+Issues and pull requests are welcome. For anything bigger than a small fix, please open an issue first so we can agree on the approach.
 
----
+1. Fork the repo and create a branch from `main` (e.g. `feat/strava-import`, `fix/recap-timezone`).
+2. Keep business logic in `apps/api/src/services/`, route handlers thin, and reuse schemas from `packages/shared`.
+3. Add tests: a unit test for every new service function, a regression test for every bug fix, an E2E test for new user flows.
+4. Database changes: edit `schema.ts` and run `pnpm --filter api db:generate` — never write migrations by hand.
+5. Make sure `pnpm lint`, `pnpm test` and `pnpm test:e2e` pass.
+6. Use [Conventional Commits](https://www.conventionalcommits.org/) (`feat(api): …`, `fix(frontend): …`, `docs: …`) and open a PR against `main`.
+
+Please never log personal data (emails, activity content, chat messages) or secrets, and never send raw Garmin payloads to the Claude API.
+
+## Security
+
+Please **do not open a public issue** for security problems. Report them privately via [GitHub Security Advisories](https://github.com/ockiphertweck/FitCoach/security/advisories/new) instead.
+
+## Disclaimer
+
+FitCoach is an independent project and is not affiliated with, endorsed by or sponsored by Garmin or Anthropic. Its output is generated by an AI model and is not medical advice — talk to a doctor or qualified coach before making decisions about your health or training.
 
 ## License
 
-MIT — see [LICENSE](LICENSE)
+[MIT](LICENSE) © 2026 Philipp Hertweck
