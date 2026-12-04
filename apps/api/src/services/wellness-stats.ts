@@ -1,5 +1,12 @@
-import type { WellnessMetric } from "@fitcoach/shared"
+import {
+  PERIOD_DAYS,
+  type WellnessMetric,
+  WellnessMetricSchema,
+  type WellnessPeriod,
+} from "@fitcoach/shared"
+import type { DB } from "../db/index.js"
 import type { DailyWellness } from "../db/schema.js"
+import { loadWellness } from "./wellness.js"
 
 export type Point = { date: string; value: number }
 export type Normal = { low: number; high: number; mean: number; sd: number }
@@ -73,4 +80,86 @@ export function metricValue(
   if (metric !== "sleep") return row[COLUMN[metric]]
   if (sleepUnit === "score") return row.sleepScore
   return row.sleepSeconds == null ? null : row.sleepSeconds / 3600
+}
+
+const NORMAL_DAYS = 60
+const UNIT: Record<Exclude<WellnessMetric, "sleep">, string> = {
+  hrv: "ms",
+  battery: "/100",
+  stress: "",
+  rhr: "bpm",
+  respiration: "/min",
+  spo2: "%",
+  calories: "kcal",
+}
+
+export type History = {
+  metric: WellnessMetric
+  period: WellnessPeriod
+  unit: string
+  points: Point[]
+  today: number | null
+  normal: { low: number; high: number } | null
+  average: number | null
+  trend: Trend | null
+}
+
+const shiftDays = (date: string, n: number) =>
+  new Date(Date.parse(`${date}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10)
+
+const sleepUnit = (rows: DailyWellness[]) =>
+  rows.some((r) => r.sleepScore != null) ? "score" : "h"
+
+const series = (metric: WellnessMetric, rows: DailyWellness[], unit: "score" | "h"): Point[] =>
+  rows.flatMap((r) => {
+    const value = metricValue(metric, r, unit)
+    return value == null ? [] : [{ date: r.date, value }]
+  })
+
+const lastDays = (rows: DailyWellness[], date: string, days: number) => {
+  const from = shiftDays(date, -(days - 1))
+  return rows.filter((r) => r.date >= from && r.date <= date)
+}
+
+/** Normal range of every metric from rows covering the last 60 days. */
+export function computeNormals(
+  rows: DailyWellness[]
+): Record<WellnessMetric, { low: number; high: number } | null> {
+  const unit = sleepUnit(rows)
+  return Object.fromEntries(
+    WellnessMetricSchema.options.map((m) => {
+      const n = normalRange(series(m, rows, unit).map((p) => p.value))
+      return [m, n && { low: n.low, high: n.high }]
+    })
+  ) as Record<WellnessMetric, { low: number; high: number } | null>
+}
+
+/** Series, normal range (last 60 days), average and trend of one metric for one period. */
+export async function loadHistory(
+  db: DB,
+  userId: string,
+  metric: WellnessMetric,
+  period: WellnessPeriod,
+  date: string
+): Promise<History & { sd: number | null }> {
+  const days = PERIOD_DAYS[period]
+  const rows = await loadWellness(db, userId, date, Math.max(days, NORMAL_DAYS))
+  const inPeriod = lastDays(rows, date, days)
+  const unit = sleepUnit(inPeriod)
+  const points = series(metric, inPeriod, unit)
+  const normal = normalRange(
+    series(metric, lastDays(rows, date, NORMAL_DAYS), unit).map((p) => p.value)
+  )
+  const sd = normal?.sd ?? null
+  return {
+    metric,
+    period,
+    unit: metric === "sleep" ? unit : UNIT[metric],
+    points,
+    today: points.find((p) => p.date === date)?.value ?? null,
+    normal: normal && { low: normal.low, high: normal.high },
+    average: points.length ? mean(points.map((p) => p.value)) : null,
+    trend: trend(points, sd),
+    sd,
+  }
 }
