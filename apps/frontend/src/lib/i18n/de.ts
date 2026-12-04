@@ -73,6 +73,18 @@ export const de: Dict = {
     writing: "Notiz wird geschrieben…",
     failed: "Notiz konnte nicht erstellt werden",
     close: "Schließen",
+    guideline: "Allgemeiner Richtwert",
+    sources: (n: number) => `Quellen (${n})`,
+    guide: {
+      rhr: () =>
+        "Allgemein 50–90 bpm (klassisch 60–100). Bei Ausdauertrainierten ist ab 30 bpm normal.",
+      respiration: (range: string) => `Gesunde Erwachsene im Schlaf: ${range} /min`,
+      spo2: (range: string) =>
+        `Im Schlaf: ${range} % (über 60: etwa 93–97 %). Kurze Abfälle auf etwa 90 % sind normal.`,
+      sleep: () => "Erwachsene: mindestens 7 Stunden Schlaf pro Nacht.",
+      hrv: () =>
+        "Kein allgemeiner Wert: HRV ist von Mensch zu Mensch sehr verschieden. Es zählt nur dein Normal.",
+    },
   },
   coach: {
     tileLabel: "Coach · Heute",

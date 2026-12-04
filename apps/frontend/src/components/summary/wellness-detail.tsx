@@ -5,13 +5,21 @@ import { Segmented } from "@/components/ui/segmented"
 import { api } from "@/lib/api"
 import type { Dict } from "@/lib/i18n"
 import { useI18n } from "@/lib/i18n/client"
-import { PERIOD_DAYS, type WellnessMetric, type WellnessPeriod } from "@fitcoach/shared"
+import { GUIDELINES, PERIOD_DAYS, type WellnessMetric, type WellnessPeriod } from "@fitcoach/shared"
 import * as Dialog from "@radix-ui/react-dialog"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { X } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
-import { Line, LineChart, ReferenceArea, ResponsiveContainer, XAxis, YAxis } from "recharts"
+import {
+  Line,
+  LineChart,
+  ReferenceArea,
+  ReferenceLine,
+  ResponsiveContainer,
+  XAxis,
+  YAxis,
+} from "recharts"
 
 interface History {
   unit: string
@@ -144,7 +152,7 @@ function Body({ metric, date }: Readonly<{ metric: WellnessMetric; date: string 
         <p className="py-8 text-center text-sm text-muted-foreground">{t.detail.noData}</p>
       ) : (
         <div className="h-[160px]" aria-hidden="true">
-          {h && <DetailChart history={h} color={color} shortDate={shortDate} />}
+          {h && <DetailChart metric={metric} history={h} color={color} shortDate={shortDate} />}
         </div>
       )}
 
@@ -161,6 +169,8 @@ function Body({ metric, date }: Readonly<{ metric: WellnessMetric; date: string 
           <Stat value={trendText} label={t.detail.trend} />
         </div>
       )}
+
+      <GuidelineInfo metric={metric} fmt={fmt} />
 
       {hasPoints && note.data && (
         <div className="rounded-xl bg-metric-coach/10 p-3 text-sm leading-relaxed">
@@ -179,10 +189,18 @@ function Body({ metric, date }: Readonly<{ metric: WellnessMetric; date: string 
 }
 
 function DetailChart({
+  metric,
   history: h,
   color,
   shortDate,
-}: Readonly<{ history: History; color: string; shortDate: (d: string) => string }>) {
+}: Readonly<{
+  metric: WellnessMetric
+  history: History
+  color: string
+  shortDate: (d: string) => string
+}>) {
+  const guide = GUIDELINES[metric]
+  const lines = guide?.band ? [guide.low, guide.high] : []
   return (
     <ResponsiveContainer width="100%" height="100%">
       <LineChart data={h.points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
@@ -204,6 +222,15 @@ function DetailChart({
             stroke="none"
           />
         )}
+        {lines.map((y) => (
+          <ReferenceLine
+            key={y}
+            y={y}
+            stroke="hsl(var(--muted-foreground))"
+            strokeDasharray="4 4"
+            ifOverflow="extendDomain"
+          />
+        ))}
         <Line
           dataKey="value"
           stroke={color}
@@ -213,6 +240,44 @@ function DetailChart({
         />
       </LineChart>
     </ResponsiveContainer>
+  )
+}
+
+function GuidelineInfo({
+  metric,
+  fmt,
+}: Readonly<{ metric: WellnessMetric; fmt: (v: number) => string }>) {
+  const { t } = useI18n()
+  const guide = GUIDELINES[metric]
+  const text = t.detail.guide[metric]
+  if (!guide || !text) return null
+  const range =
+    guide.low != null && guide.high != null ? `${fmt(guide.low)}–${fmt(guide.high)}` : ""
+  return (
+    <div data-testid="guideline" className="rounded-xl bg-muted/50 p-3 text-xs leading-relaxed">
+      <p className="font-semibold">{t.detail.guideline}</p>
+      <p className="text-muted-foreground">{text(range)}</p>
+      <details className="mt-1">
+        <summary className="cursor-pointer text-muted-foreground">
+          {t.detail.sources(guide.sources.length)}
+        </summary>
+        <ul className="mt-1 space-y-1">
+          {guide.sources.map((s) => (
+            <li key={s.url}>
+              <a
+                href={s.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={s.title}
+                className="underline"
+              >
+                {s.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </div>
   )
 }
 

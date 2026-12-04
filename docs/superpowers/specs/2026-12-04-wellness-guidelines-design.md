@@ -1,6 +1,6 @@
 # Wellness detail: general guidelines with sources — Design (short)
 
-Date: 2026-12-04 · Status: approved by owner in conversation ("perfekt mach das")
+Date: 2026-12-04 · Status: approved by owner ("perfekt mach das"), implemented
 
 ## Why
 "Normal for me" is not enough: for metrics with population guidelines, show them too, backed by

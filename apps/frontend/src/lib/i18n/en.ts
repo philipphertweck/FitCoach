@@ -73,6 +73,17 @@ export const en = {
     writing: "Writing a note…",
     failed: "Note could not be generated",
     close: "Close",
+    guideline: "General guideline",
+    sources: (n: number) => `Sources (${n})`,
+    guide: {
+      rhr: () =>
+        "Generally 50–90 bpm (classic 60–100). In trained endurance athletes, 30 bpm and up is normal.",
+      respiration: (range: string) => `Healthy adults during sleep: ${range} /min`,
+      spo2: (range: string) =>
+        `During sleep: ${range} % (over 60: about 93–97 %). Brief dips near 90 % are normal.`,
+      sleep: () => "Adults: at least 7 hours of sleep per night.",
+      hrv: () => "No general value: HRV differs widely between people. Only your normal counts.",
+    } as Partial<Record<string, (range: string) => string>>,
   },
   coach: {
     tileLabel: "Coach · Today",
