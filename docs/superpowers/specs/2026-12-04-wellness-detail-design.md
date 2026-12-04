@@ -13,9 +13,8 @@ owner; it drives the choice that normal range and trend are computed, not AI-gen
 
 - **New Home tiles:** resting heart rate, respiration rate (sleep average), SpO2 (sleep average).
   Skin temperature only if the Garmin Personal API returns it (probe first; drop it otherwise).
-  *Probe 2026-12-04: the live probe failed (stored dev key expired, HTTP 400); the recorded shapes
-  of every endpoint FitCoach fetches (`docs/superpowers/notes/2026-11-02-garmin-shapes.md`) contain
-  no skin-temperature field → dropped.*
+  *Probe 2026-12-04 (live): no skin-temperature field in any endpoint FitCoach fetches → dropped.
+  Respiration and SpO2 are present in the sleep payload.*
 - **Every Home tile is tappable** (sleep, HRV, Body Battery, stress, resting HR, respiration,
   SpO2, calories) and opens a detail view:
   - phone: bottom sheet; laptop: centered dialog
