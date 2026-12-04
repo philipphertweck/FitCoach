@@ -1,4 +1,4 @@
-import { LangSchema } from "@fitcoach/shared"
+import { LangSchema, WellnessMetricSchema, WellnessPeriodSchema } from "@fitcoach/shared"
 import { and, asc, desc, eq, gte, lte } from "drizzle-orm"
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod"
 import { z } from "zod"
@@ -21,8 +21,21 @@ import {
   streamAndSaveRecap,
   upsertRecap,
 } from "../services/daily-recap.js"
+import {
+  computeNoteHash,
+  generateWellnessNote,
+  getStoredNote,
+  noteInput,
+  upsertNote,
+} from "../services/wellness-note.js"
+import { loadHistory } from "../services/wellness-stats.js"
 
 const notFound = z.object({ error: z.string() })
+const wellnessNoteQuery = z.object({
+  metric: WellnessMetricSchema,
+  period: WellnessPeriodSchema,
+  date: z.iso.date(),
+})
 
 const aiRoutes: FastifyPluginAsyncZod = async (fastify) => {
   fastify.addHook("preHandler", authMiddleware)
@@ -202,6 +215,70 @@ const aiRoutes: FastifyPluginAsyncZod = async (fastify) => {
         }
       } finally {
         reply.raw.end()
+      }
+    }
+  )
+
+  // ─── Wellness Note ────────────────────────────────────────────────────────
+
+  fastify.get(
+    "/ai/wellness-note",
+    { schema: { querystring: wellnessNoteQuery } },
+    async (request) => {
+      const userId = request.user.sub
+      const { metric, period, date } = request.query
+      const [hasKey, stored, history] = await Promise.all([
+        hasAnthropicKey(userId),
+        getStoredNote(db, userId, metric, period),
+        loadHistory(db, userId, metric, period, date),
+      ])
+      const note = stored
+        ? {
+            content: stored.content,
+            generatedAt: stored.generatedAt.toISOString(),
+            stale: stored.inputHash !== computeNoteHash(noteInput(history)),
+          }
+        : null
+      return { hasKey, note }
+    }
+  )
+
+  fastify.post(
+    "/ai/wellness-note",
+    {
+      schema: {
+        body: wellnessNoteQuery.extend({ lang: LangSchema.default("en") }),
+        response: {
+          200: z.object({
+            note: z.object({ content: z.string(), generatedAt: z.string(), stale: z.boolean() }),
+          }),
+          422: notFound,
+        },
+      },
+    },
+    async (request, reply) => {
+      const userId = request.user.sub
+      const { metric, period, date, lang } = request.body
+      const history = await loadHistory(db, userId, metric, period, date)
+      if (history.points.length === 0) return reply.code(422).send({ error: "No data" })
+      const anthropic = await requireAnthropicClient(userId)
+      const input = noteInput(history)
+      fastify.log.info({ userId, metric, period }, "wellness-note: generating")
+      const { content, tokensUsed } = await generateWellnessNote(anthropic, input, lang, userId)
+      const saved = await upsertNote(db, {
+        userId,
+        metric,
+        period,
+        inputHash: computeNoteHash(input),
+        content,
+        tokensUsed,
+      })
+      return {
+        note: {
+          content: saved.content,
+          generatedAt: saved.generatedAt.toISOString(),
+          stale: false,
+        },
       }
     }
   )
