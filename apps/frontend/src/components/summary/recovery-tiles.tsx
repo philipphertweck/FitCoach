@@ -3,6 +3,7 @@
 import { Card, MetricLabel } from "@/components/ui/card"
 import type { Dict } from "@/lib/i18n"
 import { useI18n } from "@/lib/i18n/client"
+import type { WellnessMetric } from "@fitcoach/shared"
 import type { ComponentProps, ReactNode } from "react"
 
 export interface WellnessDay {
@@ -22,10 +23,16 @@ export interface WellnessDay {
   caloriesTotal: number | null
   caloriesActive: number | null
   caloriesResting: number | null
+  bodyBatteryAtWake?: number | null
+  restingHeartRate?: number | null
+  respirationAvg?: number | null
+  spo2Avg?: number | null
 }
+export type Normal = { low: number; high: number } | null
 export interface WellnessData {
   today: WellnessDay | null
   days: WellnessDay[]
+  normals?: Partial<Record<WellnessMetric, Normal>>
 }
 
 type Color = ComponentProps<typeof MetricLabel>["color"]
@@ -47,8 +54,22 @@ function sleepTile(w: WellnessDay | null, t: Dict) {
   return { value: w.sleepScore, unit: sleepLabel(w.sleepScore, t), caption: duration }
 }
 
+/** Today's value against the personal normal range; undefined when either is missing. */
+function deviation(
+  value: number | null | undefined,
+  normal: Normal | undefined,
+  fmt: (n: number) => string,
+  t: Dict
+): string | undefined {
+  if (value == null || !normal) return undefined
+  if (value > normal.high) return t.home.aboveNormal(fmt(value - normal.high))
+  if (value < normal.low) return t.home.belowNormal(fmt(normal.low - value))
+  return t.home.inNormal
+}
+
 function Tile({
   id,
+  onOpen,
   label,
   color,
   value,
@@ -57,7 +78,8 @@ function Tile({
   className,
   children,
 }: Readonly<{
-  id: string
+  id: WellnessMetric
+  onOpen: (id: WellnessMetric) => void
   label: string
   color: Color
   value: ReactNode | null | undefined
@@ -68,18 +90,29 @@ function Tile({
 }>) {
   const { t } = useI18n()
   const has = value !== null && value !== undefined
+  const reading = [String(value), unit].filter(Boolean).join(" ")
+  // Screen readers get the caption too: the deviation from normal is the tile's main message.
+  const spoken = has ? [reading, caption].filter(Boolean).join(", ") : t.home.noData
   return (
-    <Card data-testid={`tile-${id}`} className={className}>
-      <MetricLabel color={color}>{label}</MetricLabel>
-      <p className="mt-1 text-2xl font-extrabold tabular-nums tracking-tight">
-        {has ? value : "—"}
-        {has && unit && (
-          <small className="ml-1 text-xs font-semibold text-muted-foreground">{unit}</small>
-        )}
-      </p>
-      <p className="text-xs text-muted-foreground">{has ? caption : t.home.noData}</p>
-      {has && children}
-    </Card>
+    <button
+      type="button"
+      data-testid={`tile-${id}`}
+      aria-label={`${label}: ${spoken}`}
+      onClick={() => onOpen(id)}
+      className={`rounded-[20px] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${className ?? ""}`}
+    >
+      <Card className="h-full transition-colors hover:bg-muted/40">
+        <MetricLabel color={color}>{label}</MetricLabel>
+        <p className="mt-1 text-2xl font-extrabold tabular-nums tracking-tight">
+          {has ? value : "—"}
+          {has && unit && (
+            <small className="ml-1 text-xs font-semibold text-muted-foreground">{unit}</small>
+          )}
+        </p>
+        <p className="text-xs text-muted-foreground">{has ? caption : t.home.noData}</p>
+        {has && children}
+      </Card>
+    </button>
   )
 }
 
@@ -122,17 +155,20 @@ export function RecoveryTiles({
   data,
   loading,
   importing = false,
-}: Readonly<{ data: WellnessData | undefined; loading: boolean; importing?: boolean }>) {
+  onOpen,
+}: Readonly<{
+  data: WellnessData | undefined
+  loading: boolean
+  importing?: boolean
+  onOpen: (metric: WellnessMetric) => void
+}>) {
   const { t: dict, locale } = useI18n()
   if (loading || importing)
     return (
       <div>
         {importing && <p className="pb-2 text-sm text-muted-foreground">{dict.home.importing}</p>}
-        <div
-          data-testid="recovery-skeleton"
-          className="grid grid-cols-2 gap-3 lg:grid-cols-[repeat(5,minmax(0,1fr))]"
-        >
-          {["a", "b", "c", "d", "e"].map((k) => (
+        <div data-testid="recovery-skeleton" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {["a", "b", "c", "d", "e", "f", "g", "h"].map((k) => (
             <Card key={k} className="h-[120px] animate-pulse" />
           ))}
         </div>
@@ -140,6 +176,11 @@ export function RecoveryTiles({
     )
   const t = data?.today ?? null
   const n = (v: number) => v.toLocaleString(locale)
+  const n1 = (v: number) => v.toLocaleString(locale, { maximumFractionDigits: 1 })
+  const int = (v: number) => Math.round(v).toLocaleString(locale)
+  const normals = data?.normals ?? {}
+  const sleepCaption = (dev: string | undefined) =>
+    [dict.home.duringSleep, dev].filter(Boolean).join(" · ")
   const hrv = (data?.days ?? []).flatMap((d) => (d.hrvLastNight === null ? [] : [d.hrvLastNight]))
   const stages = (
     t
@@ -153,12 +194,19 @@ export function RecoveryTiles({
   ).filter((s) => s.n > 0)
   const cal = t?.caloriesTotal
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-[repeat(5,minmax(0,1fr))]">
-      <Tile id="sleep" label={dict.home.sleep} color="sleep" {...sleepTile(t, dict)}>
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <Tile
+        id="sleep"
+        onOpen={onOpen}
+        label={dict.home.sleep}
+        color="sleep"
+        {...sleepTile(t, dict)}
+      >
         {stages.length > 0 && <Bar parts={stages} />}
       </Tile>
       <Tile
         id="hrv"
+        onOpen={onOpen}
         label={dict.home.hrv}
         color="hrv"
         value={t?.hrvLastNight}
@@ -175,6 +223,7 @@ export function RecoveryTiles({
       </Tile>
       <Tile
         id="battery"
+        onOpen={onOpen}
         label={dict.home.bodyBattery}
         color="battery"
         value={t?.bodyBatteryCurrent}
@@ -187,18 +236,46 @@ export function RecoveryTiles({
       />
       <Tile
         id="stress"
+        onOpen={onOpen}
         label={dict.home.stress}
         color="stress"
         value={t?.stressAvg}
         caption={dict.home.todaysAverage}
       />
       <Tile
+        id="rhr"
+        onOpen={onOpen}
+        label={dict.home.restingHr}
+        color="rhr"
+        value={t?.restingHeartRate}
+        unit="bpm"
+        caption={deviation(t?.restingHeartRate, normals.rhr, int, dict)}
+      />
+      <Tile
+        id="respiration"
+        onOpen={onOpen}
+        label={dict.home.respiration}
+        color="respiration"
+        value={t?.respirationAvg == null ? t?.respirationAvg : n1(t.respirationAvg)}
+        unit="/min"
+        caption={sleepCaption(deviation(t?.respirationAvg, normals.respiration, n1, dict))}
+      />
+      <Tile
+        id="spo2"
+        onOpen={onOpen}
+        label={dict.home.spo2}
+        color="spo2"
+        value={t?.spo2Avg}
+        unit="%"
+        caption={sleepCaption(deviation(t?.spo2Avg, normals.spo2, int, dict))}
+      />
+      <Tile
         id="calories"
+        onOpen={onOpen}
         label={dict.home.calories}
         color="calories"
         value={cal == null ? cal : n(cal)}
         unit="kcal"
-        className="col-span-2 lg:col-span-1"
         caption={
           t?.caloriesActive != null && t.caloriesResting != null
             ? dict.home.caloriesSplit(n(t.caloriesActive), n(t.caloriesResting))

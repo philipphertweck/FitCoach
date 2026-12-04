@@ -6,11 +6,13 @@ import { CoachTile } from "@/components/summary/coach-tile"
 import { FormScale, formLabel } from "@/components/summary/form-scale"
 import { MetricTile } from "@/components/summary/metric-tile"
 import { RecoveryTiles, type WellnessData } from "@/components/summary/recovery-tiles"
+import { WellnessDetail } from "@/components/summary/wellness-detail"
 import { Card, MetricLabel } from "@/components/ui/card"
 import { api } from "@/lib/api"
 import { syncNow, useGarminSync } from "@/lib/garmin"
 import { useI18n } from "@/lib/i18n/client"
 import { localDate } from "@/lib/utils"
+import type { WellnessMetric } from "@fitcoach/shared"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { RefreshCw } from "lucide-react"
 import Link from "next/link"
@@ -40,6 +42,7 @@ export default function HomePage() {
   })
   const importing = status?.status === "importing"
   const [syncing, setSyncing] = useState(false)
+  const [detail, setDetail] = useState<WellnessMetric | null>(null)
   const busy = status?.status === "importing" || status?.status === "syncing"
   const { data: stats } = useQuery<TrainingLoad>({
     queryKey: ["stats"],
@@ -96,7 +99,9 @@ export default function HomePage() {
             data={wellness}
             loading={!settled || wellnessLoading}
             importing={importing}
+            onOpen={setDetail}
           />
+          <WellnessDetail metric={detail} date={date} onClose={() => setDetail(null)} />
         </>
       )}
 

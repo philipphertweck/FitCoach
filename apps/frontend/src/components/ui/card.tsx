@@ -63,6 +63,9 @@ const metricColors = {
   battery: "text-metric-battery",
   stress: "text-metric-stress",
   calories: "text-metric-calories",
+  rhr: "text-metric-rhr",
+  respiration: "text-metric-respiration",
+  spo2: "text-metric-spo2",
 } as const
 
 function MetricLabel({

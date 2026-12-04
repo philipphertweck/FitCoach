@@ -28,6 +28,9 @@ const config: Config = {
           battery: "hsl(var(--metric-battery))",
           stress: "hsl(var(--metric-stress))",
           calories: "hsl(var(--metric-calories))",
+          rhr: "hsl(var(--metric-rhr))",
+          respiration: "hsl(var(--metric-respiration))",
+          spo2: "hsl(var(--metric-spo2))",
         },
         stage: {
           deep: "hsl(var(--stage-deep))",

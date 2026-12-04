@@ -33,6 +33,9 @@
     --metric-battery: 176 100% 33%; /* #00a69c */
     --metric-stress: 16 100% 60%; /* #ff6b35 */
     --metric-calories: 345 100% 59%; /* #ff2d55 */
+    --metric-rhr: 350 89% 60%;
+    --metric-respiration: 211 100% 52%;
+    --metric-spo2: 199 92% 66%;
     --stage-deep: 241 51% 42%;
     --stage-rem: 199 94% 67%;
     --stage-light: 241 85% 80%;
@@ -71,6 +74,9 @@
     --metric-battery: 176 80% 42%;
     --metric-stress: 16 100% 65%;
     --metric-calories: 345 100% 66%;
+    --metric-rhr: 350 89% 66%;
+    --metric-respiration: 211 100% 62%;
+    --metric-spo2: 199 92% 70%;
     --stage-deep: 241 55% 55%;
     --stage-rem: 199 80% 60%;
     --stage-light: 241 60% 75%;

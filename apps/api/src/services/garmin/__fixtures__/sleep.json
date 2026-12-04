@@ -7,5 +7,12 @@
   "lightSleepSeconds": 14400,
   "remSleepSeconds": 5400,
   "awakeSleepSeconds": 1800,
-  "sleepScores": { "overall": { "value": 82, "qualifierKey": "GOOD" } }
+  "sleepScores": {
+    "overall": {
+      "value": 82,
+      "qualifierKey": "GOOD"
+    }
+  },
+  "averageRespirationValue": 14.2,
+  "averageSpO2Value": 95
 }

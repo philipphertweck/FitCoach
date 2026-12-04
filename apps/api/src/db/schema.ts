@@ -40,6 +40,8 @@ export const garminSync = pgTable("garmin_sync", {
   lastError: text("last_error"),
   keyExpiresAt: timestamp("key_expires_at"),
   importedAt: timestamp("imported_at"),
+  // null on accounts connected before the 2-year import: the next sync backfills once
+  historyBackfilledAt: timestamp("history_backfilled_at"),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 })
 
@@ -67,6 +69,8 @@ export const dailyWellness = pgTable(
     bodyBatteryCurrent: integer("body_battery_current"),
     stressAvg: integer("stress_avg"),
     restingHeartRate: integer("resting_heart_rate"),
+    respirationAvg: real("respiration_avg"),
+    spo2Avg: integer("spo2_avg"),
     caloriesTotal: integer("calories_total"),
     caloriesActive: integer("calories_active"),
     caloriesResting: integer("calories_resting"),
@@ -173,6 +177,23 @@ export const dailyRecommendations = pgTable(
   (table) => [unique().on(table.userId, table.date)]
 )
 
+export const wellnessNotes = pgTable(
+  "wellness_notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    metric: text("metric").notNull(),
+    period: text("period").notNull(),
+    inputHash: text("input_hash").notNull(),
+    content: text("content").notNull(),
+    tokensUsed: integer("tokens_used"),
+    generatedAt: timestamp("generated_at").defaultNow().notNull(),
+  },
+  (table) => [unique().on(table.userId, table.metric, table.period)]
+)
+
 export type UserProfile = typeof userProfiles.$inferSelect
 export type User = typeof users.$inferSelect
 export type NewUser = typeof users.$inferInsert
@@ -186,3 +207,4 @@ export type ChatSession = typeof chatSessions.$inferSelect
 export type ChatHistoryEntry = typeof chatHistory.$inferSelect
 export type WeeklyReport = typeof weeklyReports.$inferSelect
 export type DailyRecommendation = typeof dailyRecommendations.$inferSelect
+export type WellnessNote = typeof wellnessNotes.$inferSelect

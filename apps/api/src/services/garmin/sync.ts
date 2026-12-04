@@ -8,6 +8,7 @@ import { type GarminClient, loadGarminClient } from "./load-client.js"
 import { mapGarminActivity, mapWellnessDay } from "./mappers.js"
 
 export const SYNC_GATE_MS = 15 * 60_000
+export const HISTORY_DAYS = 730 // full import: activities and wellness, 2 years back
 const DAY = 86_400_000
 const PAGE = 100
 const CHUNK_DAYS = 28 // the shapes note shows no explicit range cap; stay conservative
@@ -36,8 +37,8 @@ export function syncWindows(now: Date, lastSyncedAt: Date | null) {
         wellnessTo: ymd(now),
       }
     : {
-        activitiesFrom: new Date(now.getTime() - 365 * DAY),
-        wellnessFrom: ymd(new Date(now.getTime() - 90 * DAY)),
+        activitiesFrom: new Date(now.getTime() - HISTORY_DAYS * DAY),
+        wellnessFrom: ymd(new Date(now.getTime() - HISTORY_DAYS * DAY)),
         wellnessTo: ymd(now),
       }
 }
@@ -172,7 +173,7 @@ async function syncWellness(
     const su = await get<{ data?: unknown }>("/usersummary-service/v2/dailysummaries", range) // NOSONAR
     for (const [k, v] of byDate(su?.data, "calendarDate")) summary.set(k, v)
   }
-  // One upsert per day (at most ~90 on the initial import); sequential keeps DB load flat.
+  // One upsert per day (at most ~730 on the full import); sequential keeps DB load flat.
   for (const [a] of dateChunks(from, to, 1)) {
     let row: ReturnType<typeof mapWellnessDay>
     try {
@@ -201,11 +202,15 @@ async function syncWellness(
   }
 }
 
+/**
+ * initial: first import (status "importing"); backfill: one-time 2-year import for accounts that
+ * already have data (status "syncing", so Home keeps showing them). Returns whether it succeeded.
+ */
 export async function runGarminSync(
   db: DB,
   userId: string,
-  opts: { initial: boolean }
-): Promise<void> {
+  opts: { initial: boolean; backfill?: boolean }
+): Promise<boolean> {
   try {
     await setSync(db, userId, { status: opts.initial ? "importing" : "syncing" })
     const client = await loadGarminClient(db, userId)
@@ -215,7 +220,8 @@ export async function runGarminSync(
       .from(garminSync)
       .where(eq(garminSync.userId, userId))
     const now = new Date()
-    const w = syncWindows(now, opts.initial ? null : (prev?.lastSyncedAt ?? null))
+    const full = opts.initial || opts.backfill
+    const w = syncWindows(now, full ? null : (prev?.lastSyncedAt ?? null))
     await syncActivities(db, client, userId, w.activitiesFrom, w.wellnessTo)
     await syncWellness(db, client, userId, w.wellnessFrom, w.wellnessTo)
     await setSync(db, userId, {
@@ -223,8 +229,10 @@ export async function runGarminSync(
       lastSyncedAt: now,
       lastError: null,
       ...(opts.initial ? { importedAt: now } : {}),
+      ...(full ? { historyBackfilledAt: now } : {}),
     })
     backoff.delete(userId)
+    return true
   } catch (e) {
     noteRateLimit(userId, e)
     const code: GarminErrorCode = e instanceof GarminError ? e.code : "garmin_unavailable"
@@ -238,6 +246,7 @@ export async function runGarminSync(
         })
       )
     await setSync(db, userId, { status: "error", lastError: code })
+    return false
   }
 }
 
@@ -261,9 +270,13 @@ function noteRateLimit(userId: string, e: unknown): void {
 // After a failed run, the last attempt (updatedAt) gates auto-syncs so we don't hammer Garmin.
 const gateRef = (row: GarminSync) => (row.status === "error" ? row.updatedAt : row.lastSyncedAt)
 
-/** Runs a sync under the user lock without awaiting it; runGarminSync records its own failures. */
-function startInBackground(db: DB, userId: string, initial: boolean): void {
-  void withUserLock(userId, () => runGarminSync(db, userId, { initial })).catch((e) =>
+type SyncRun = { initial: boolean; backfill?: boolean }
+
+/** Runs syncs one after another under the user lock without awaiting them; stops at the first failure. */
+function startInBackground(db: DB, userId: string, runs: SyncRun[]): void {
+  void withUserLock(userId, async () => {
+    for (const run of runs) if (!(await runGarminSync(db, userId, run))) return
+  }).catch((e) =>
     console.error(
       JSON.stringify({
         userId,
@@ -282,12 +295,17 @@ export async function connectGarmin(
   keyExpiresAt: Date | null
 ): Promise<GarminStatus> {
   const encryptedKey = encrypt(key)
+  let backfill = false
   const initial = await db.transaction(async (tx) => {
     const [prev] = await tx
-      .select({ importedAt: garminSync.importedAt })
+      .select({
+        importedAt: garminSync.importedAt,
+        historyBackfilledAt: garminSync.historyBackfilledAt,
+      })
       .from(garminSync)
       .where(eq(garminSync.userId, userId))
     const initial = !prev?.importedAt
+    backfill = !initial && !prev?.historyBackfilledAt
     const status = initial ? "importing" : "syncing"
     await tx
       .insert(apiKeys)
@@ -302,7 +320,13 @@ export async function connectGarmin(
       })
     return initial
   })
-  startInBackground(db, userId, initial)
+  startInBackground(
+    db,
+    userId,
+    initial
+      ? [{ initial: true }]
+      : [{ initial: false }, ...(backfill ? [{ initial: false, backfill: true }] : [])]
+  )
   return getGarminStatus(db, userId)
 }
 
@@ -311,6 +335,7 @@ export async function syncIfDue(db: DB, userId: string, force: boolean): Promise
   // Garmin asked us to back off: honour it even for "Sync now".
   if ((backoff.get(userId)?.until ?? 0) > Date.now()) return getGarminStatus(db, userId)
   let importNeeded = false
+  let backfillNeeded = false
   await withUserLock(userId, async () => {
     // Read inside the lock so a concurrent run's result is seen.
     const [row] = await db.select().from(garminSync).where(eq(garminSync.userId, userId))
@@ -322,9 +347,12 @@ export async function syncIfDue(db: DB, userId: string, force: boolean): Promise
       importNeeded = true
       return
     }
-    await runGarminSync(db, userId, { initial: false })
+    const ok = await runGarminSync(db, userId, { initial: false })
+    // Accounts from before the 2-year import: today's data first, then the history in the background.
+    backfillNeeded = ok && row.historyBackfilledAt === null
   })
   // After our lock is released: startInBackground takes it itself (a concurrent run makes it a no-op).
-  if (importNeeded) startInBackground(db, userId, true)
+  if (importNeeded) startInBackground(db, userId, [{ initial: true }])
+  else if (backfillNeeded) startInBackground(db, userId, [{ initial: false, backfill: true }])
   return getGarminStatus(db, userId)
 }
