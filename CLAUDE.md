@@ -98,6 +98,12 @@ Antipatterns to always flag:
 - Prefer unit tests for service/utility bugs, E2E tests for user flow bugs
 - Tests go in `apps/api/src/**/*.test.ts` (Vitest) or `apps/frontend/e2e/**/*.spec.ts` (Playwright)
 
+### Merging PRs
+
+- Merge only when **all CI checks are green** (Lint, Unit tests, Playwright, SonarCloud)
+- **Sonar must never get worse:** read the `sonarqubecloud` comment on the PR (`gh pr view <n> --json comments`) before merging — quality gate passed, no new issues, no new security hotspots, duplication not up. If it got worse, fix it first or ask
+- Coverage in Sonar always shows 0.0% because CI uploads no lcov report — that alone is not a regression
+
 ### Database
 
 - Never write migrations by hand — change `schema.ts` then run `drizzle-kit generate`
