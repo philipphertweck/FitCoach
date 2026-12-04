@@ -31,7 +31,7 @@
     "dotenv": "^16.4.7",
     "drizzle-orm": "^0.38.3",
     "fastify": "^5.12.6",
-    "fastify-type-provider-zod": "^4.0.2",
+    "fastify-type-provider-zod": "^7.0.0",
     "fflate": "^0.8.3",
     "jose": "^5.9.6",
     "postgres": "^3.4.5",

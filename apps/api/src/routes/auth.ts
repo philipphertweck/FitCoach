@@ -43,7 +43,7 @@ const authRoutes: FastifyPluginAsyncZod = async (fastify) => {
     {
       schema: {
         body: z.object({
-          email: z.string().email(),
+          email: z.email(),
           password: z.string().min(8),
         }),
         response: {
@@ -75,7 +75,7 @@ const authRoutes: FastifyPluginAsyncZod = async (fastify) => {
     {
       schema: {
         body: z.object({
-          email: z.string().email(),
+          email: z.email(),
           password: z.string(),
         }),
         response: {
