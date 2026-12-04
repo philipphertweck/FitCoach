@@ -6,7 +6,7 @@ import type { DB } from "../db/index.js"
 import { type WellnessNote, wellnessNotes } from "../db/schema.js"
 import { SYSTEM_PROMPT, withLanguage } from "../prompts/system.js"
 import { buildWellnessNotePrompt } from "../prompts/wellness-note.js"
-import { type History, type Point, type Trend, weeklyAverages } from "./wellness-stats.js"
+import { type History, INTRADAY, type Point, type Trend, weeklyAverages } from "./wellness-stats.js"
 
 export type NoteInput = {
   metric: WellnessMetric
@@ -19,16 +19,17 @@ export type NoteInput = {
 }
 
 /** Exactly what Claude sees: weekly averages for 90d/1y keep the prompt small. */
-export function noteInput(h: History): NoteInput {
+export function noteInput(h: History, date: string): NoteInput {
+  const settled = INTRADAY.has(h.metric) ? h.points.filter((p) => p.date !== date) : h.points
   const weekly = h.period === "90d" || h.period === "1y"
   return {
     metric: h.metric,
     period: h.period,
     unit: h.unit,
-    series: weekly ? weeklyAverages(h.points) : h.points,
+    series: weekly ? weeklyAverages(settled) : settled,
     normal: h.normal,
     trend: h.trend,
-    today: h.today,
+    today: INTRADAY.has(h.metric) ? null : h.today,
   }
 }
 

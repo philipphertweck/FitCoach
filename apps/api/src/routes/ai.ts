@@ -236,7 +236,7 @@ const aiRoutes: FastifyPluginAsyncZod = async (fastify) => {
         ? {
             content: stored.content,
             generatedAt: stored.generatedAt.toISOString(),
-            stale: stored.inputHash !== computeNoteHash(noteInput(history)),
+            stale: stored.inputHash !== computeNoteHash(noteInput(history, date)),
           }
         : null
       return { hasKey, note }
@@ -262,7 +262,7 @@ const aiRoutes: FastifyPluginAsyncZod = async (fastify) => {
       const history = await loadHistory(db, userId, metric, period, date)
       if (history.points.length === 0) return reply.code(422).send({ error: "No data" })
       const anthropic = await requireAnthropicClient(userId)
-      const input = noteInput(history)
+      const input = noteInput(history, date)
       fastify.log.info({ userId, metric, period }, "wellness-note: generating")
       const { content, tokensUsed } = await generateWellnessNote(anthropic, input, lang, userId)
       const saved = await upsertNote(db, {

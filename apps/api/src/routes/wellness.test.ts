@@ -115,6 +115,15 @@ describe("GET /wellness/history", () => {
     expect(body.today).toBe(7.5)
   })
 
+  it("calories: today's partial value is shown but left out of average and trend", async () => {
+    h.rows = sixtyDays().map((r) => ({ ...r, caloriesTotal: r.date === "2026-12-04" ? 500 : 2000 }))
+    const body = (await get("metric=calories&period=7d&date=2026-12-04")).json()
+    expect(body.today).toBe(500)
+    expect(body.points).toHaveLength(7)
+    expect(body.average).toBe(2000)
+    expect(body.trend).toBe("stable")
+  })
+
   it("runs the auth preHandler", async () => {
     await get("metric=rhr&period=7d&date=2026-12-04")
     expect(h.auth.calls).toBe(1)

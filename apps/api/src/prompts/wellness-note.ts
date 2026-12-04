@@ -23,7 +23,7 @@ export function buildWellnessNotePrompt(input: NoteInput): string {
   return [
     `Metric: ${NAME[input.metric]}${unit ? ` (unit:${unit})` : ""}`,
     `Period: ${PERIOD[input.period]}`,
-    `Today: ${input.today == null ? "no value" : r(input.today) + unit}`,
+    `Today: ${input.today == null ? "not final yet or missing (series ends before today)" : r(input.today) + unit}`,
     `Personal normal range (last 60 days): ${input.normal ? `${r(input.normal.low)}–${r(input.normal.high)}${unit}` : "not enough data yet"}`,
     `Trend over the period: ${input.trend ?? "unknown"}`,
     "Series:",

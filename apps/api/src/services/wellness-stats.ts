@@ -83,6 +83,9 @@ export function metricValue(
 }
 
 const NORMAL_DAYS = 60
+// Still change during the day (same rule as settledWellness for the recap): today's value is shown
+// but kept out of average, trend and the AI note, so a morning reading doesn't skew them.
+export const INTRADAY = new Set<WellnessMetric>(["stress", "rhr", "calories"])
 const UNIT: Record<Exclude<WellnessMetric, "sleep">, string> = {
   hrv: "ms",
   battery: "/100",
@@ -147,6 +150,7 @@ export async function loadHistory(
   const inPeriod = lastDays(rows, date, days)
   const unit = sleepUnit(inPeriod)
   const points = series(metric, inPeriod, unit)
+  const settled = INTRADAY.has(metric) ? points.filter((p) => p.date !== date) : points
   const normal = normalRange(
     series(metric, lastDays(rows, date, NORMAL_DAYS), unit).map((p) => p.value)
   )
@@ -158,8 +162,8 @@ export async function loadHistory(
     points,
     today: points.find((p) => p.date === date)?.value ?? null,
     normal: normal && { low: normal.low, high: normal.high },
-    average: points.length ? mean(points.map((p) => p.value)) : null,
-    trend: trend(points, sd),
+    average: settled.length ? mean(settled.map((p) => p.value)) : null,
+    trend: trend(settled, sd),
     sd,
   }
 }
