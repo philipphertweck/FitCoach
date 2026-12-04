@@ -38,5 +38,6 @@ export const authMiddleware = async (request: FastifyRequest): Promise<void> => 
 }
 
 export const authPlugin: FastifyPluginAsync = async (fastify) => {
-  fastify.decorateRequest("user", null)
+  // null is only the shape placeholder; authMiddleware sets user before any protected handler runs
+  fastify.decorateRequest("user", null as unknown as JWTPayload)
 }
