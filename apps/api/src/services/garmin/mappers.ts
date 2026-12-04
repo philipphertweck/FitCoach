@@ -42,7 +42,7 @@ const ActivityIn = z
     activityId: z.number(),
     activityName: z.string().nullish(),
     startTimeGMT: z.string(),
-    activityType: z.object({ typeKey: z.string() }).passthrough(),
+    activityType: z.object({ typeKey: z.string() }).loose(),
     duration: z.number().nullish(),
     distance: z.number().nullish(),
     elevationGain: z.number().nullish(), // not in the probed shape; null when absent
@@ -50,7 +50,7 @@ const ActivityIn = z
     maxHR: z.number().nullish(),
     calories: z.number().nullish(),
   })
-  .passthrough()
+  .loose()
 
 const PACED = new Set<SportType>(["run", "walk", "hike"])
 
@@ -91,14 +91,12 @@ const SleepIn = z
     sleepStartTimestampGMT: num,
     sleepEndTimestampGMT: num,
     sleepScores: z
-      .object({ overall: z.object({ value: num }).passthrough().nullish() })
-      .passthrough()
+      .object({ overall: z.object({ value: num }).loose().nullish() })
+      .loose()
       .nullish(),
   })
-  .passthrough()
-const HrvIn = z
-  .object({ lastNightAvg: num, weeklyAvg: num, status: z.string().nullish() })
-  .passthrough()
+  .loose()
+const HrvIn = z.object({ lastNightAvg: num, weeklyAvg: num, status: z.string().nullish() }).loose()
 const BatteryIn = z
   .object({
     bodyBatteryValuesArray: z.array(z.array(z.number().nullable())).nullish(),
@@ -111,10 +109,10 @@ const BatteryIn = z
       )
       .nullish(),
   })
-  .passthrough()
+  .loose()
 const StressIn = z
-  .object({ values: z.object({ overallStressLevel: num }).passthrough().nullish() })
-  .passthrough()
+  .object({ values: z.object({ overallStressLevel: num }).loose().nullish() })
+  .loose()
 const SummaryIn = z
   .object({
     calories: z.object({ burnedTotal: num, burnedActive: num, burnedResting: num }).nullish(),
@@ -122,7 +120,7 @@ const SummaryIn = z
     stress: z.object({ avgLevel: num }).nullish(),
     bodyBattery: z.object({ latestValue: num }).nullish(),
   })
-  .passthrough()
+  .loose()
 
 const opt = <T>(s: z.ZodType<T>, v: unknown): T | undefined => (v == null ? undefined : s.parse(v))
 const ms = (n: number | null | undefined): Date | null => (n == null ? null : new Date(n))

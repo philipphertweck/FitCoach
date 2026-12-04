@@ -16,8 +16,8 @@ export const SportTypeSchema = z.enum([
 export type SportType = z.infer<typeof SportTypeSchema>
 
 export const ActivitySchema = z.object({
-  id: z.string().uuid(),
-  userId: z.string().uuid(),
+  id: z.uuid(),
+  userId: z.uuid(),
   externalId: z.string(),
   source: z.string().default("garmin"),
   name: z.string().nullable(),
@@ -32,7 +32,7 @@ export const ActivitySchema = z.object({
   sufferScore: z.number().int().nullable(),
   perceivedExertion: z.number().int().min(1).max(10).nullable(),
   calories: z.number().int().nullable(),
-  rawData: z.record(z.unknown()).nullable(),
+  rawData: z.record(z.string(), z.unknown()).nullable(),
   createdAt: z.coerce.date(),
 })
 export type Activity = z.infer<typeof ActivitySchema>
@@ -58,20 +58,20 @@ export type TrainingLoad = z.infer<typeof TrainingLoadSchema>
 // ─── User ─────────────────────────────────────────────────────────────────────
 
 export const UserSchema = z.object({
-  id: z.string().uuid(),
-  email: z.string().email(),
+  id: z.uuid(),
+  email: z.email(),
   createdAt: z.coerce.date(),
 })
 export type User = z.infer<typeof UserSchema>
 
 export const SetupBodySchema = z.object({
-  email: z.string().email(),
+  email: z.email(),
   password: z.string().min(8),
 })
 export type SetupBody = z.infer<typeof SetupBodySchema>
 
 export const LoginBodySchema = z.object({
-  email: z.string().email(),
+  email: z.email(),
   password: z.string(),
 })
 export type LoginBody = z.infer<typeof LoginBodySchema>
@@ -82,8 +82,8 @@ export const ChatRoleSchema = z.enum(["user", "assistant"])
 export type ChatRole = z.infer<typeof ChatRoleSchema>
 
 export const ChatMessageSchema = z.object({
-  id: z.string().uuid(),
-  userId: z.string().uuid(),
+  id: z.uuid(),
+  userId: z.uuid(),
   role: ChatRoleSchema,
   content: z.string(),
   tokensUsed: z.number().int().nullable(),
@@ -109,8 +109,8 @@ export const WeeklyMetricsSchema = z.object({
 export type WeeklyMetrics = z.infer<typeof WeeklyMetricsSchema>
 
 export const WeeklyReportSchema = z.object({
-  id: z.string().uuid(),
-  userId: z.string().uuid(),
+  id: z.uuid(),
+  userId: z.uuid(),
   weekStart: z.string(),
   summary: z.string(),
   metrics: WeeklyMetricsSchema,
@@ -128,7 +128,7 @@ export type ApiKeyBody = z.infer<typeof ApiKeyBodySchema>
 
 // ─── API Responses ────────────────────────────────────────────────────────────
 
-export const PaginatedSchema = <T extends z.ZodTypeAny>(itemSchema: T) =>
+export const PaginatedSchema = <T extends z.ZodType>(itemSchema: T) =>
   z.object({
     items: z.array(itemSchema),
     total: z.number().int(),

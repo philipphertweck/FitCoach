@@ -7,7 +7,11 @@ const h = vi.hoisted(() => ({ upsertRecap: vi.fn(), create: vi.fn() }))
 vi.mock("../db/index.js", () => ({
   db: {
     select: () => ({
-      from: () => ({ where: () => ({ limit: async () => [], orderBy: async () => [] }) }),
+      from: () => ({
+        // awaitable itself (resolves to []) and chainable with limit/orderBy
+        where: () =>
+          Object.assign(Promise.resolve([]), { limit: async () => [], orderBy: async () => [] }),
+      }),
     }),
   },
 }))
@@ -31,6 +35,7 @@ vi.mock("../services/daily-recap.js", async (orig) => ({
   upsertRecap: h.upsertRecap,
 }))
 
+import { SYSTEM_PROMPT, withLanguage } from "../prompts/system.js"
 import aiRoutes from "./ai.js"
 
 async function app() {
@@ -79,6 +84,13 @@ describe("ai routes language", () => {
       activityId: "00000000-0000-4000-8000-000000000000",
     })
     expect(res.statusCode).toBe(404)
+  })
+
+  it("weekly-report with an empty body defaults lang to en", async () => {
+    h.create.mockResolvedValueOnce({ content: [{ type: "text", text: "ok" }] })
+    await post("/ai/weekly-report", {})
+    expect(h.create).toHaveBeenCalledOnce()
+    expect(h.create.mock.calls[0][0].system).toBe(withLanguage(SYSTEM_PROMPT, "en"))
   })
 
   it("recap input hash does not depend on lang", async () => {

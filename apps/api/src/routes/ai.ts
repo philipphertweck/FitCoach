@@ -84,7 +84,7 @@ const aiRoutes: FastifyPluginAsyncZod = async (fastify) => {
     "/ai/chat/sessions/:sessionId",
     {
       schema: {
-        params: z.object({ sessionId: z.string().uuid() }),
+        params: z.object({ sessionId: z.uuid() }),
         body: z.object({ title: z.string().min(1).max(200) }),
         response: { 200: z.object({ ok: z.boolean() }), 404: notFound },
       },
@@ -110,7 +110,7 @@ const aiRoutes: FastifyPluginAsyncZod = async (fastify) => {
     "/ai/chat/sessions/:sessionId",
     {
       schema: {
-        params: z.object({ sessionId: z.string().uuid() }),
+        params: z.object({ sessionId: z.uuid() }),
         response: { 200: z.object({ ok: z.boolean() }), 404: notFound },
       },
     },
@@ -214,7 +214,7 @@ const aiRoutes: FastifyPluginAsyncZod = async (fastify) => {
       schema: {
         body: z.object({
           message: z.string().min(1).max(4000),
-          sessionId: z.string().uuid(),
+          sessionId: z.uuid(),
           lang: LangSchema.default("en"),
         }),
         response: { 404: notFound },
@@ -336,7 +336,7 @@ const aiRoutes: FastifyPluginAsyncZod = async (fastify) => {
     "/ai/chat/history",
     {
       schema: {
-        querystring: z.object({ sessionId: z.string().uuid() }),
+        querystring: z.object({ sessionId: z.uuid() }),
         response: {},
       },
     },
@@ -357,7 +357,7 @@ const aiRoutes: FastifyPluginAsyncZod = async (fastify) => {
     "/ai/chat/sessions/:sessionId/history",
     {
       schema: {
-        params: z.object({ sessionId: z.string().uuid() }),
+        params: z.object({ sessionId: z.uuid() }),
         response: { 200: z.object({ ok: z.boolean() }), 404: notFound },
       },
     },
@@ -387,7 +387,7 @@ const aiRoutes: FastifyPluginAsyncZod = async (fastify) => {
     "/ai/activity-insight",
     {
       schema: {
-        body: z.object({ activityId: z.string().uuid(), lang: LangSchema.default("en") }),
+        body: z.object({ activityId: z.uuid(), lang: LangSchema.default("en") }),
         response: { 200: z.object({ insight: z.string() }), 404: notFound },
       },
     },
@@ -434,7 +434,7 @@ const aiRoutes: FastifyPluginAsyncZod = async (fastify) => {
 
   fastify.post(
     "/ai/weekly-report",
-    { schema: { body: z.object({ lang: LangSchema.default("en") }).default({}) } },
+    { schema: { body: z.object({ lang: LangSchema.default("en") }).prefault({}) } },
     async (request, _reply) => {
       const { lang } = request.body
       const userId = request.user.sub

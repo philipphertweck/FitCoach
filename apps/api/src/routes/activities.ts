@@ -76,7 +76,7 @@ const activitiesRoutes: FastifyPluginAsyncZod = async (fastify) => {
     "/activities/:id",
     {
       schema: {
-        params: z.object({ id: z.string().uuid() }),
+        params: z.object({ id: z.uuid() }),
       },
     },
     async (request, reply) => {
@@ -113,7 +113,7 @@ const activitiesRoutes: FastifyPluginAsyncZod = async (fastify) => {
     "/activities/:id/streams",
     {
       schema: {
-        params: z.object({ id: z.string().uuid() }),
+        params: z.object({ id: z.uuid() }),
         response: {
           200: z.object({
             points: z.array(streamPoint),
