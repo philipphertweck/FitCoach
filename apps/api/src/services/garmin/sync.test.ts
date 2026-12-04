@@ -415,43 +415,98 @@ describe("2-year history backfill", () => {
   beforeEach(() => getMock.reset())
   const lastSync = (ops: Op[]) => ops.filter((o) => o.table === "garmin_sync").at(-1)?.set
 
-  it("connectGarmin: renewal before the backfill ran starts the full import", async () => {
+  const twoYearsAgo = () => new Date(Date.now() - 730 * 86_400_000).toISOString().slice(0, 10)
+  const today = () => new Date().toISOString().slice(0, 10)
+  const searchStarts = (starts: string[], fail?: string) => async (path: string, q?: unknown) => {
+    if (path.includes("activities/search")) {
+      const s = (q as { startDate: string }).startDate
+      starts.push(s)
+      if (s === fail) throw new GarminError("rate_limited", "x", 429)
+      return []
+    }
+    if (path.includes("hrv/daily")) return { hrvSummaries: [] }
+    if (path.includes("dailySleepSummariesByDate"))
+      return [{ calendarDate: today(), sleepTimeSeconds: 25200 }]
+    return []
+  }
+  const existing = {
+    status: "idle",
+    lastError: null,
+    keyExpiresAt: null,
+    importedAt: new Date("2026-10-01"),
+    historyBackfilledAt: null,
+    lastSyncedAt: new Date(Date.now() - 20 * 60_000),
+    updatedAt: new Date(),
+  }
+
+  it("connectGarmin: renewal before the backfill ran syncs first, then backfills as syncing", async () => {
+    const starts: string[] = []
+    getMock.mockImplementation(searchStarts(starts))
     const { db, ops } = makeDb([
       [{ importedAt: new Date("2026-10-01"), historyBackfilledAt: null }],
-      [{ status: "importing" }],
+      [{ status: "syncing" }],
+      [{ encryptedKey: "e" }],
+      [{ lastSyncedAt: existing.lastSyncedAt }],
       [{ encryptedKey: "e" }],
       [{ lastSyncedAt: new Date() }],
     ])
     await connectGarmin(db, "c3", "renewed-key", null)
-    expect(ops.find((o) => o.table === "garmin_sync")?.values).toMatchObject({
-      status: "importing",
-    })
-    await vi.waitFor(() => expect(lastSync(ops)).toMatchObject({ status: "idle" }))
-    expect((lastSync(ops) as { historyBackfilledAt?: Date }).historyBackfilledAt).toBeInstanceOf(
-      Date
+    expect(ops.find((o) => o.table === "garmin_sync")?.values).toMatchObject({ status: "syncing" })
+    await vi.waitFor(() =>
+      expect(lastSync(ops)).toMatchObject({ historyBackfilledAt: expect.any(Date) })
     )
+    expect(starts).toHaveLength(2)
+    expect(starts[1]).toBe(twoYearsAgo())
+    const sets = ops.filter((o) => o.table === "garmin_sync").map((o) => o.set as object)
+    expect(sets.some((s) => "status" in s && s.status === "importing")).toBe(false)
+    expect(lastSync(ops)).not.toHaveProperty("importedAt")
   })
 
-  it("existing account without historyBackfilledAt: syncIfDue returns importing and imports 2 years", async () => {
+  it("existing account without historyBackfilledAt: syncIfDue syncs now, backfills in the background", async () => {
     const starts: string[] = []
-    getImpl = async (path: string, q?: unknown) => {
-      if (path.includes("activities/search")) starts.push((q as { startDate: string }).startDate)
-      return new Promise(() => {}) // never finishes during the test
-    }
-    const row = {
-      status: "idle",
-      lastError: null,
-      keyExpiresAt: null,
-      importedAt: new Date("2026-10-01"),
-      historyBackfilledAt: null,
-      lastSyncedAt: new Date(Date.now() - 20 * 60_000),
-      updatedAt: new Date(),
-    }
-    const { db } = makeDb([[row], [{ ...row, status: "importing" }], [{ encryptedKey: "e" }]])
-    const status = await syncIfDue(db, "bf1", false)
-    expect(status.status).toBe("importing")
-    const twoYearsAgo = new Date(Date.now() - 730 * 86_400_000).toISOString().slice(0, 10)
-    await vi.waitFor(() => expect(starts).toEqual([twoYearsAgo]))
+    getMock.mockImplementation(searchStarts(starts))
+    const { db, ops } = makeDb([
+      [existing],
+      [{ encryptedKey: "e" }],
+      [{ lastSyncedAt: existing.lastSyncedAt }],
+      [existing],
+      [{ encryptedKey: "e" }],
+      [{ lastSyncedAt: new Date() }],
+    ])
+    await syncIfDue(db, "bf1", false)
+    // the incremental sync ran before syncIfDue returned
+    expect(starts[0]).not.toBe(twoYearsAgo())
+    await vi.waitFor(() =>
+      expect(lastSync(ops)).toMatchObject({ historyBackfilledAt: expect.any(Date) })
+    )
+    expect(starts[1]).toBe(twoYearsAgo())
+    const statuses = ops
+      .filter((o) => o.table === "garmin_sync")
+      .map((o) => (o.set as { status?: string }).status)
+    expect(statuses).not.toContain("importing")
+  })
+
+  it("a 429 during the backfill still lets today's wellness land", async () => {
+    const starts: string[] = []
+    getMock.mockImplementation(searchStarts(starts, twoYearsAgo()))
+    const { db, ops } = makeDb([
+      [existing],
+      [{ encryptedKey: "e" }],
+      [{ lastSyncedAt: existing.lastSyncedAt }],
+      [existing],
+      [{ encryptedKey: "e" }],
+      [{ lastSyncedAt: new Date() }],
+    ])
+    await syncIfDue(db, "bf3", false)
+    await vi.waitFor(() =>
+      expect(lastSync(ops)).toMatchObject({ status: "error", lastError: "rate_limited" })
+    )
+    const todayRow = ops.find(
+      (o) => o.table === "daily_wellness" && (o.values as { date?: string })?.date === today()
+    )
+    expect(todayRow?.values).toMatchObject({ sleepSeconds: 25200 })
+    for (const o of ops.filter((x) => x.table === "garmin_sync"))
+      expect(o.set ?? {}).not.toHaveProperty("historyBackfilledAt")
   })
 
   it("429 during the backfill leaves historyBackfilledAt null and importedAt unchanged", async () => {
