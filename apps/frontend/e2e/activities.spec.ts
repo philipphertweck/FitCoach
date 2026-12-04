@@ -118,7 +118,10 @@ test.describe("Activities list", () => {
         body: JSON.stringify({ items: [], total: 0 }),
       })
     })
+    // Wait for the client-side list fetch: it fires after hydration, so date input events aren't lost
+    const hydrated = authedPage.waitForRequest((r) => r.url().startsWith(`${API_BASE}/activities?`))
     await authedPage.goto("/activities")
+    await hydrated
 
     // fill() doesn't reliably trigger React onChange for date inputs in CI — use native setter
     const setDateInput = (el: HTMLInputElement, val: string) => {
@@ -146,7 +149,10 @@ test.describe("Activities list", () => {
         body: JSON.stringify({ items: [], total: 0 }),
       })
     })
+    // Wait for the client-side list fetch: it fires after hydration, so date input events aren't lost
+    const hydrated = authedPage.waitForRequest((r) => r.url().startsWith(`${API_BASE}/activities?`))
     await authedPage.goto("/activities")
+    await hydrated
 
     // Use native setter + React-compatible events to reliably trigger onChange
     await authedPage
