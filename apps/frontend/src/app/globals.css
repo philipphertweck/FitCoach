@@ -4,26 +4,29 @@
 
 @layer base {
   :root {
-    --background: 240 24% 96%; /* #f2f2f7 */
-    --foreground: 0 0% 0%;
+    --background: 220 20% 97%;
+    --foreground: 222 30% 10%;
     --card: 0 0% 100%;
-    --card-foreground: 0 0% 0%;
+    --card-foreground: 222 30% 10%;
     --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 0%;
-    --primary: 211 100% 50%; /* #007aff */
+    --popover-foreground: 222 30% 10%;
+    --primary: 221 83% 53%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 240 24% 94%;
-    --secondary-foreground: 0 0% 0%;
-    --muted: 240 24% 94%;
-    --muted-foreground: 240 2% 57%; /* #8e8e93 */
-    --accent: 240 24% 94%;
-    --accent-foreground: 0 0% 0%;
+    --secondary: 220 18% 94%;
+    --secondary-foreground: 222 30% 10%;
+    --muted: 220 18% 94%;
+    --muted-foreground: 220 9% 42%;
+    --accent: 220 18% 94%;
+    --accent-foreground: 222 30% 10%;
     --destructive: 3 100% 59%; /* #ff3b30 */
     --destructive-foreground: 0 0% 100%;
-    --border: 240 6% 83%;
-    --input: 240 6% 83%;
-    --ring: 211 100% 50%;
+    --border: 220 14% 89%;
+    --input: 220 14% 89%;
+    --ring: 221 83% 53%;
     --radius: 1rem;
+    /* Main card of the day: dark in both themes. */
+    --hero-from: 222 47% 11%;
+    --hero-to: 222 42% 20%;
     --metric-fatigue: 35 100% 50%; /* #ff9500 */
     --metric-fitness: 211 100% 50%; /* #007aff */
     --metric-form: 135 59% 49%; /* #34c759 */
@@ -50,25 +53,27 @@
   }
 
   .dark {
-    --background: 0 0% 0%;
-    --foreground: 0 0% 100%;
-    --card: 240 2% 11%; /* #1c1c1e */
-    --card-foreground: 0 0% 100%;
-    --popover: 240 2% 11%;
-    --popover-foreground: 0 0% 100%;
-    --primary: 211 100% 52%;
+    --background: 222 24% 6%;
+    --foreground: 220 20% 96%;
+    --card: 222 18% 11%;
+    --card-foreground: 220 20% 96%;
+    --popover: 222 18% 11%;
+    --popover-foreground: 220 20% 96%;
+    --primary: 221 83% 60%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 240 2% 17%;
+    --secondary: 222 14% 17%;
     --secondary-foreground: 0 0% 100%;
-    --muted: 240 2% 17%;
-    --muted-foreground: 240 2% 60%;
-    --accent: 240 2% 17%;
+    --muted: 222 14% 17%;
+    --muted-foreground: 220 9% 64%;
+    --accent: 222 14% 17%;
     --accent-foreground: 0 0% 100%;
     --destructive: 3 100% 61%;
     --destructive-foreground: 0 0% 100%;
-    --border: 240 3% 22%;
-    --input: 240 3% 22%;
-    --ring: 211 100% 52%;
+    --hero-from: 222 34% 14%;
+    --hero-to: 222 36% 21%;
+    --border: 222 12% 21%;
+    --input: 222 12% 21%;
+    --ring: 221 83% 60%;
     --metric-fatigue: 35 100% 52%;
     --metric-fitness: 211 100% 60%;
     --metric-form: 135 59% 55%;
@@ -128,6 +133,10 @@
 }
 
 @layer utilities {
+  .hero {
+    background: linear-gradient(135deg, hsl(var(--hero-from)), hsl(var(--hero-to)));
+    color: #fff;
+  }
   /* Floating capsule (tab bars). */
   .glass {
     background: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.28));
@@ -143,6 +152,19 @@
     border-color: rgba(255, 255, 255, 0.18);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 1px rgba(0, 0, 0, 0.3), 0 8px
       24px rgba(0, 0, 0, 0.5);
+  }
+  /* From tablet size on the navigation is a plain sidebar. */
+  @media (min-width: 768px) {
+    nav.glass,
+    .dark nav.glass {
+      background: hsl(var(--card));
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      border: 0;
+      border-right: 1px solid hsl(var(--border));
+      border-radius: 0;
+      box-shadow: none;
+    }
   }
   /* biome-ignore lint/correctness/noUnknownMediaFeatureName: valid CSS MQ L5, not yet in Biome's list */
   @media (prefers-reduced-transparency: reduce) {

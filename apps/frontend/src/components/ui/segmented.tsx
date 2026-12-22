@@ -48,7 +48,7 @@ export function Segmented<T extends string>({
           onKeyDown={move}
           className={cn(
             "rounded-full px-3 py-1 text-sm font-medium text-muted-foreground transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ring-offset-background",
-            o.value === value && "bg-card text-foreground shadow-sm"
+            o.value === value && "bg-card text-foreground shadow-sm dark:bg-foreground/15"
           )}
         >
           {o.label}

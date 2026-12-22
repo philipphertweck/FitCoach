@@ -10,6 +10,7 @@ import type {
   PlanWeek,
   ReadinessLevel,
   Step,
+  TimeOff,
   WorkoutSport,
   WorkoutType,
 } from "@fitcoach/shared"
@@ -23,6 +24,7 @@ export type EngineInput = {
   availability: number[]
   event: PlanEvent | null
   dayChanges: DayChanges
+  timeOff: TimeOff[]
   startDate: string
   today: string
   /** Best 42-day load of the three weeks before this Monday: a recovery week must not reset progress. */
@@ -187,6 +189,22 @@ function best<T>(options: T[], score: (o: T) => number): T | undefined {
 
 type Day = { date: string; cap: number; forced: boolean }
 
+export const daysOff = (t: TimeOff) => diffDays(t.from, t.to) + 1
+
+const isOff = (input: EngineInput, date: string) =>
+  input.timeOff.some((t) => date >= t.from && date <= t.to)
+
+/** Easy days after an illness or a long break. Rule of thumb: as many as the illness lasted, 2 to 7. */
+const isEasingIn = (input: EngineInput, date: string) =>
+  input.timeOff.some((t) => {
+    const pause = daysOff(t) >= 10 ? 3 : 0
+    const easy = t.kind === "sick" ? Math.min(7, Math.max(2, daysOff(t))) : pause
+    return date > t.to && date <= shiftDate(t.to, easy)
+  })
+
+const mustBeEasy = (input: EngineInput, date: string) =>
+  input.dayChanges[date]?.easy === true || isEasingIn(input, date)
+
 /** Which of the available days to train on: keeps the longest day, spreads the rest. */
 function pickDays(days: Day[], count: number): Day[] {
   if (days.length <= count) return days
@@ -248,6 +266,12 @@ function sportFor(
   return n % 2 === 0 ? first : other(first)
 }
 
+/** Days ahead for which the athlete chose a hard workout: the plan keeps its distance to them. */
+const hardChoices = (input: EngineInput) =>
+  Object.entries(input.dayChanges).flatMap(([date, { pick }]) =>
+    date >= input.today && pick && HARD.has(pick.type) && !mustBeEasy(input, date) ? [date] : []
+  )
+
 const LONG_WEIGHT = { run: 1.6, ride: 2.2, swim: 1 }
 const LONG_MAX = { run: 160, ride: 300, swim: 75 }
 const EASY_MAX = { run: 75, ride: 120, swim: 60 }
@@ -287,7 +311,8 @@ function trainingDays(input: EngineInput, start: string): Day[] {
   const all: Day[] = input.availability.map((cap, i) => {
     const date = shiftDate(start, i)
     const change = input.dayChanges[date]
-    return { date, cap: change?.minutes ?? cap, forced: (change?.minutes ?? 0) >= MIN_CAP }
+    const usual = isOff(input, date) ? 0 : cap
+    return { date, cap: change?.minutes ?? usual, forced: (change?.minutes ?? 0) >= MIN_CAP }
   })
   return all.filter(
     (d) =>
@@ -306,10 +331,35 @@ function maxSessions(input: EngineInput, w: Outline): number {
 }
 
 /** The last of the days with the most time; none in short or recovery weeks. */
-function pickLongDay(input: EngineInput, w: Outline, chosen: Day[]): string | undefined {
-  const longest = Math.max(0, ...chosen.map((d) => d.cap))
+function pickLongDay(
+  input: EngineInput,
+  w: Outline,
+  chosen: Day[],
+  free: Day[]
+): string | undefined {
+  const longest = Math.max(0, ...free.map((d) => d.cap))
   if (chosen.length < 3 || longest < 60 || w.phase === "recovery") return undefined
-  return chosen.findLast((d) => d.cap === longest && !input.dayChanges[d.date]?.easy)?.date
+  return free.findLast((d) => d.cap === longest && !mustBeEasy(input, d.date))?.date
+}
+
+type Choice = { role: Slot["role"]; sport: Discipline; type: WorkoutType }
+
+/** The athlete's own choice for a day. A hard one turns easy where it would do harm. */
+function pickedKind(input: EngineInput, d: Day, runCap: number): Choice | null {
+  const pick = input.dayChanges[d.date]?.pick
+  if (!pick) return null
+  if (pick.type === "long") return { ...pick, role: "long" }
+  if (!HARD.has(pick.type)) return { ...pick, role: "easy" }
+  const toEvent = input.event ? diffDays(d.date, input.event.date) : -1
+  const harmful =
+    d.cap < MIN_HARD ||
+    (pick.sport === "run" && runCap < MIN_HARD) ||
+    mustBeEasy(input, d.date) ||
+    (d.date === input.today && input.readiness === "low") ||
+    (toEvent >= 0 && toEvent < 3)
+  return harmful
+    ? { sport: pick.sport, type: "endurance", role: "easy" }
+    : { ...pick, role: "hard" }
 }
 
 /** Sport and type of one session before day changes and readiness are applied. */
@@ -407,26 +457,39 @@ function planWeek(c: WeekContext): {
   const anew = current && !eventInWeek
   const chosen = anew ? pickOpenDays(input, days, count, days.filter(open)) : pickDays(days, fixed)
 
-  const longDay = eventInWeek ? undefined : pickLongDay(input, w, chosen)
+  const runCap = input.runCap * 1.1 ** c.ahead
+  const picks = new Map(
+    chosen.filter(open).flatMap((d) => {
+      const pick = pickedKind(input, d, runCap)
+      return pick ? [[d.date, pick] as const] : []
+    })
+  )
+  const pickedDays = (role: Slot["role"]) =>
+    [...picks].filter(([, p]) => p.role === role).map(([date]) => date)
+  const free = chosen.filter((d) => !picks.has(d.date))
+  const longDay =
+    eventInWeek || pickedDays("long").length ? undefined : pickLongDay(input, w, chosen, free)
 
-  const hardDone = current ? input.hardDates.filter((d) => d >= w.start) : []
+  const hardDone = [
+    ...(current ? input.hardDates.filter((d) => d >= w.start) : []),
+    ...pickedDays("hard"),
+  ]
   const quota = hardQuota(input, w, chosen.length, eventInWeek !== null) - hardDone.length
   const hardDays = pickHard(
-    chosen.filter(
+    free.filter(
       (d) =>
         open(d) &&
         d.cap >= MIN_HARD &&
         d.date !== longDay &&
-        !input.dayChanges[d.date]?.easy &&
+        !mustBeEasy(input, d.date) &&
         !(d.date === today && input.readiness === "low") &&
         (!event || d.date > event.date || diffDays(d.date, event.date) >= 3)
     ),
     Math.max(0, quota),
     longDay,
-    c.hardBefore
+    [...c.hardBefore, ...hardChoices(input)]
   )
 
-  const runCap = input.runCap * 1.1 ** c.ahead
   const taper = event ? taperDays(input.eventHours) : 0
   const toEvent = (date: string) => (event ? diffDays(date, event.date) : Number.POSITIVE_INFINITY)
   const inTaper = (date: string) => toEvent(date) >= 0 && toEvent(date) <= taper
@@ -434,18 +497,24 @@ function planWeek(c: WeekContext): {
 
   const slots = chosen.map((d): Slot => {
     let role: Slot["role"] = "easy"
-    if (d.date === longDay) role = "long"
+    const pick = picks.get(d.date)
+    if (pick) role = pick.role
+    else if (d.date === longDay) role = "long"
     else if (hardDays.has(d.date)) role = "hard"
     const n = used[role]++
-    const kind = sessionKind(input, w, role, n, d.cap, runCap)
+    const kind = pick ?? sessionKind(input, w, role, n, d.cap, runCap)
     let type = kind.type
     let reason: PlanReason | null = null
     if (w.recovery) reason = "recovery_week"
     if (inTaper(d.date)) reason = "taper"
     const change = input.dayChanges[d.date]
     if (change) {
-      reason = "day_changed"
+      reason = change.pick?.type === type ? "picked" : "day_changed"
       if (change.easy) type = "recovery"
+    }
+    if (isEasingIn(input, d.date)) {
+      type = "recovery"
+      reason = "easing_in"
     }
     if (d.date === today && input.readiness === "low" && type !== "recovery") {
       type = "recovery"
@@ -494,8 +563,11 @@ function planWeek(c: WeekContext): {
   }
 
   // Size taper weeks as if there were no taper; the per-day share then does the cutting.
-  // A race week has fewer training days, which must not make each of them longer.
-  const size = eventInWeek ? Math.min(1, slots.length / count) : 1
+  // A race week or time off leaves fewer training days, which must not make each of them longer.
+  const dates = Array.from({ length: 7 }, (_, i) => shiftDate(w.start, i))
+  const short = eventInWeek || dates.some((d) => isOff(input, d) || isEasingIn(input, d))
+  const normal = slots.filter((s) => s.reason !== "easing_in").length
+  const size = short ? Math.min(1, normal / count) : 1
   let x = solve(slots, c.target * size, false)
   const remaining = slots.filter(open)
   // Did more than planned: shorten the rest. Missed something: never cram it into the remaining days.

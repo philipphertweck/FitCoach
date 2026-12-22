@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test"
 import { MOCK_ACTIVITY, expect, mockGet, test } from "./fixtures"
+import { day, overview } from "./training-data"
 
 const SESSION = {
   id: "sess-0001-0000-0000-000000000001",
@@ -17,6 +18,21 @@ async function mockData(page: Page) {
   await mockGet(page, /\/activities\?limit=20&/, { items: [MOCK_ACTIVITY], total: 1 })
   await mockGet(page, "/ai/chat/sessions", { sessions: [SESSION] })
   await mockGet(page, /\/ai\/chat\/history\?sessionId=/, { messages: [] })
+}
+
+/** 24 weeks in four phases, more than fits on a phone. */
+function longPlan() {
+  const data = overview()
+  if (data.plan) {
+    const [week] = data.plan.weeks
+    const phases = [...Array(12).fill("base"), ...Array(8).fill("build"), "peak", "peak"]
+    data.plan.weeks = [...phases, "taper", "taper"].map((phase, i) => ({
+      ...week,
+      start: day(7 * i),
+      phase,
+    }))
+  }
+  return data
 }
 
 test.describe("Desktop layout (1280px)", () => {
@@ -108,6 +124,17 @@ test.describe("Phone layout (390px)", () => {
     expect(widths.every((w) => w > 0 && w <= 390)).toBe(true)
   })
 
+  test("bars of a long plan phase do not overlap the next phase", async ({ authedPage }) => {
+    await mockData(authedPage)
+    await mockGet(authedPage, /\/training\/overview\?/, longPlan())
+    await authedPage.goto("/plan")
+    const bars = authedPage.getByTestId("plan-timeline").locator("li li")
+    await expect(bars).toHaveCount(24)
+    const last = await bars.nth(11).boundingBox()
+    const next = await bars.nth(12).boundingBox()
+    expect(last && next && last.x + last.width <= next.x).toBe(true)
+  })
+
   test("trends charts stack", async ({ authedPage }) => {
     await mockData(authedPage)
     await authedPage.goto("/trends")
@@ -129,5 +156,39 @@ test.describe("Phone layout (390px)", () => {
     await mockData(authedPage)
     await authedPage.goto("/activities")
     await expect(authedPage.getByTestId("row-elevation").first()).toBeHidden()
+  })
+})
+
+test.describe("Real phone (390px, touch)", () => {
+  // Mobile browsers widen the whole page to fit content that sticks out. German has the longest labels.
+  test.use({
+    viewport: { width: 390, height: 800 },
+    isMobile: true,
+    hasTouch: true,
+    locale: "de-DE",
+  })
+
+  test("no page is wider than the screen", async ({ authedPage }) => {
+    await mockData(authedPage)
+    await mockGet(authedPage, /\/training\/overview\?/, longPlan())
+    const pages = {
+      "/": authedPage.getByTestId("today-workout"),
+      "/plan": authedPage.getByTestId("plan-timeline").locator("li li").last(),
+      "/activities": authedPage.getByTestId("row-elevation").first(),
+      "/settings": authedPage.getByRole("combobox").first(),
+    }
+    for (const [path, content] of Object.entries(pages)) {
+      await authedPage.goto(path)
+      await expect(content).toBeAttached()
+      await authedPage.waitForLoadState("networkidle")
+      const width = await authedPage.evaluate(() =>
+        Math.max(
+          document.documentElement.scrollWidth,
+          document.querySelector("main")?.getBoundingClientRect().right ?? 0,
+          document.querySelector("main")?.scrollWidth ?? 0
+        )
+      )
+      expect(width, path).toBeLessThanOrEqual(390)
+    }
   })
 })

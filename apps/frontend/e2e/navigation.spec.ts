@@ -1,7 +1,7 @@
 import { MOCK_ACTIVITY, expect, mockGet, test } from "./fixtures"
 
 test.describe("Navigation", () => {
-  test("laptop: glass capsule at top with all six links", async ({ authedPage }) => {
+  test("laptop: sidebar on the left with all six links", async ({ authedPage }) => {
     await authedPage.setViewportSize({ width: 1280, height: 800 })
     await authedPage.goto("/")
     const nav = authedPage.getByRole("navigation", { name: "Main" })
@@ -9,7 +9,18 @@ test.describe("Navigation", () => {
       await expect(nav.getByRole("link", { name })).toBeVisible()
     }
     const box = await nav.boundingBox()
-    expect((box?.y ?? 9999) + (box?.height ?? 0)).toBeLessThan(400)
+    expect(box).toMatchObject({ x: 0, y: 0, height: 800 })
+    const main = await authedPage.locator("main").boundingBox()
+    expect(main?.x).toBe(box?.width)
+  })
+
+  test("tablet: icon rail whose links keep their names", async ({ authedPage }) => {
+    await authedPage.setViewportSize({ width: 820, height: 1100 })
+    await authedPage.goto("/")
+    const nav = authedPage.getByRole("navigation", { name: "Main" })
+    expect((await nav.boundingBox())?.width).toBeLessThan(100)
+    await nav.getByRole("link", { name: "Settings" }).press("Enter")
+    await expect(authedPage).toHaveURL(/\/settings$/)
   })
 
   test("phone: five tabs in the bottom quarter, no Settings tab", async ({ authedPage }) => {

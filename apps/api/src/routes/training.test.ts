@@ -7,6 +7,8 @@ const h = vi.hoisted(() => ({
   createPlan: vi.fn(),
   changeDay: vi.fn(),
   rateWorkout: vi.fn(),
+  setTimeOff: vi.fn(),
+  saveFeeling: vi.fn(),
   saveEvents: vi.fn(async (_db: unknown, _u: string, e: unknown[]) => e.length),
 }))
 vi.mock("../db/index.js", () => ({ db: {} }))
@@ -25,6 +27,11 @@ vi.mock("../services/plan/plan.js", async (orig) => ({
   createPlan: h.createPlan,
   changeDay: h.changeDay,
   rateWorkout: h.rateWorkout,
+  setTimeOff: h.setTimeOff,
+}))
+vi.mock("../services/wellness.js", async (orig) => ({
+  ...(await orig<object>()),
+  saveFeeling: h.saveFeeling,
 }))
 vi.mock("../services/events.js", async (orig) => ({
   ...(await orig<object>()),
@@ -64,6 +71,8 @@ describe("training routes", () => {
       ["POST", "/training/plan"],
       ["DELETE", "/training/plan"],
       ["PUT", "/training/plan/day"],
+      ["PUT", "/training/plan/time-off"],
+      ["PUT", "/training/feeling"],
       ["PUT", `/training/workouts/${id}/rating`],
       ["GET", `/events?date=${today}`],
       ["POST", "/events"],
@@ -104,6 +113,28 @@ describe("training routes", () => {
     expect((await call("PUT", "/training/plan/day", day)).statusCode).toBe(404)
     const rate = await call("PUT", `/training/workouts/${id}/rating`, { rating: 2 })
     expect(rate.statusCode).toBe(404)
+  })
+  it("checks time off, feeling and chosen workouts", async () => {
+    h.setTimeOff.mockResolvedValue(true)
+    h.changeDay.mockResolvedValue(true)
+    const off = { from: "2027-02-01", to: "2027-02-10", kind: "holiday" }
+    const put = async (path: string, body: object) =>
+      (await call("PUT", `/training/${path}`, { ...body, date: today })).statusCode
+    expect(await put("plan/time-off", { timeOff: [off] })).toBe(200)
+    expect(h.setTimeOff).toHaveBeenCalledWith({}, "u1", [off])
+    for (const bad of [{ to: "2027-01-31" }, { to: "2027-06-01" }, { kind: "party" }])
+      expect(await put("plan/time-off", { timeOff: [{ ...off, ...bad }] })).toBe(400)
+    expect(await put("feeling", { feeling: 3 })).toBe(200)
+    expect(h.saveFeeling).toHaveBeenCalledWith({}, "u1", today, 3)
+    expect(await put("feeling", { feeling: 4 })).toBe(400)
+    const pick = { sport: "run", type: "tempo" }
+    expect(await put("plan/day", { day: today, minutes: 60, pick })).toBe(200)
+    expect(await put("plan/day", { day: today, minutes: 0, pick })).toBe(400)
+    expect(
+      await put("plan/day", { day: today, minutes: 60, pick: { ...pick, type: "event" } })
+    ).toBe(400)
+    h.setTimeOff.mockResolvedValue(false)
+    expect(await put("plan/time-off", { timeOff: [] })).toBe(404)
   })
   it("imports a file and only reads https links", async () => {
     const content = "name,date\nCity Run,2027-04-01"

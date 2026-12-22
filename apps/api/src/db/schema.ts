@@ -2,12 +2,14 @@ import type {
   DayChanges,
   EventSport,
   Phase,
+  PlanChange,
   PlanEvent,
   PlanGoal,
   PlanLevel,
   PlanReason,
   PlanSport,
   Step,
+  TimeOff,
   WorkoutSport,
   WorkoutType,
 } from "@fitcoach/shared"
@@ -87,6 +89,8 @@ export const dailyWellness = pgTable(
     caloriesTotal: integer("calories_total"),
     caloriesActive: integer("calories_active"),
     caloriesResting: integer("calories_resting"),
+    // entered by the athlete: 1 fresh, 2 normal, 3 worn out
+    feeling: integer("feeling"),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
   (table) => [unique().on(table.userId, table.date)]
@@ -221,6 +225,9 @@ export const trainingPlans = pgTable("training_plans", {
   availability: jsonb("availability").$type<number[]>().notNull(),
   event: jsonb("event").$type<PlanEvent>(),
   dayChanges: jsonb("day_changes").$type<DayChanges>().notNull().default({}),
+  timeOff: jsonb("time_off").$type<TimeOff[]>().notNull().default([]),
+  // what the latest build changed, shown to the athlete
+  changes: jsonb("changes").$type<PlanChange[]>().notNull().default([]),
   startDate: date("start_date").notNull(),
   // last date the workouts were built for, and a hash of that result
   builtFor: date("built_for"),

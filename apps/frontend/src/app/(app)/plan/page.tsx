@@ -1,8 +1,10 @@
 "use client"
 
 import { PageHeader } from "@/components/page-header"
+import { PlanChanges } from "@/components/training/plan-changes"
 import { PlanSetup } from "@/components/training/plan-setup"
 import { PlanTimeline } from "@/components/training/plan-timeline"
+import { TimeOffCard } from "@/components/training/time-off"
 import { EventLine } from "@/components/training/today-card"
 import { WeekList } from "@/components/training/week-list"
 import { DayDialog, SourceLinks } from "@/components/training/workout-dialog"
@@ -66,36 +68,45 @@ function Plan({ plan }: Readonly<{ plan: PlanView }>) {
     .filter((w) => w.date >= today && w.date < addDays(today, 7))
     .reduce((sum, w) => sum + w.minutes, 0)
   return (
-    <>
-      <Card className="space-y-4 sm:p-5">
-        {plan.event ? (
-          <EventLine event={plan.event} t={t} />
-        ) : (
-          <p className="font-semibold">{t.plan.goal[plan.goal]}</p>
-        )}
-        <div>
-          <h2 className="text-sm font-semibold">{t.plan.course}</h2>
+    <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="space-y-3">
+        <PlanChanges changes={plan.changes} />
+        <Card data-testid="plan-week" className="sm:p-5">
+          <div className="flex items-baseline justify-between gap-3 pb-1">
+            <h2 className="font-semibold">{t.plan.nextDays}</h2>
+            <p className="text-right text-xs text-muted-foreground">
+              {week && `${week.recovery ? t.plan.recoveryWeek : t.plan.phase[week.phase]} · `}
+              <span className="tabular-nums">
+                {(minutes / 60).toLocaleString(locale, { maximumFractionDigits: 1 })}{" "}
+                {t.analysis.hours}
+              </span>
+            </p>
+          </div>
+          <WeekList start={today} plan={plan} onOpen={setDay} />
+          <p className="pt-2 text-xs text-muted-foreground">{t.plan.nextDaysHint}</p>
+        </Card>
+        <Card className="sm:p-5">
+          <h2 className="font-semibold">{t.plan.course}</h2>
           <p className="mb-3 text-xs text-muted-foreground">{t.plan.courseHint}</p>
           <PlanTimeline weeks={plan.weeks} t={t} locale={locale} />
-        </div>
-      </Card>
-      <Card data-testid="plan-week">
-        <div className="flex items-baseline justify-between gap-3 pb-1">
-          <h2 className="font-semibold">{t.plan.nextDays}</h2>
-          <p className="text-right text-xs text-muted-foreground">
-            {week && `${week.recovery ? t.plan.recoveryWeek : t.plan.phase[week.phase]} · `}
-            <span className="tabular-nums">
-              {(minutes / 60).toLocaleString(locale, { maximumFractionDigits: 1 })}{" "}
-              {t.analysis.hours}
-            </span>
-          </p>
-        </div>
-        <WeekList start={today} workouts={plan.workouts} onOpen={setDay} />
-        <p className="pt-2 text-xs text-muted-foreground">{t.plan.nextDaysHint}</p>
-      </Card>
-      <HowItWorks />
+        </Card>
+      </div>
+      <div className="space-y-3">
+        <Card>
+          {plan.event ? (
+            <EventLine event={plan.event} t={t} />
+          ) : (
+            <>
+              <p className="font-semibold">{t.plan.goal[plan.goal]}</p>
+              <p className="text-xs text-muted-foreground">{t.plan.goalHint[plan.goal]}</p>
+            </>
+          )}
+        </Card>
+        <TimeOffCard plan={plan} />
+        <HowItWorks />
+      </div>
       <DayDialog day={day} plan={plan} onClose={() => setDay(null)} />
-    </>
+    </div>
   )
 }
 
@@ -105,6 +116,7 @@ const RULES = [
   "taper",
   "runSpike",
   "recovery",
+  "feeling",
   "hrv",
   "ftp",
   "model",

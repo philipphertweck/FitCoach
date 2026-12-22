@@ -1,4 +1,10 @@
-import { CreatePlanSchema, DayChangeSchema, EventInputSchema } from "@fitcoach/shared"
+import {
+  CreatePlanSchema,
+  DayChangeSchema,
+  EventInputSchema,
+  FeelingSchema,
+  SetTimeOffSchema,
+} from "@fitcoach/shared"
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod"
 import { z } from "zod"
 import { db } from "../db/index.js"
@@ -18,7 +24,9 @@ import {
   isNow,
   loadOverview,
   rateWorkout,
+  setTimeOff,
 } from "../services/plan/plan.js"
+import { saveFeeling } from "../services/wellness.js"
 
 const today = z.iso.date().refine(isNow, "Date must be today")
 const dateQuery = { querystring: z.object({ date: today }) }
@@ -57,6 +65,26 @@ const trainingRoutes: FastifyPluginAsyncZod = async (fastify) /* NOSONAR */ => {
       if (!(await changeDay(db, request.user.sub, request.body)))
         return reply.code(404).send({ error: "No training plan" })
       return loadOverview(db, request.user.sub, request.body.date)
+    }
+  )
+
+  fastify.put(
+    "/training/plan/time-off",
+    { schema: { body: SetTimeOffSchema.refine((b) => isNow(b.date), "Date must be today") } },
+    async (request, reply) => {
+      if (!(await setTimeOff(db, request.user.sub, request.body.timeOff)))
+        return reply.code(404).send({ error: "No training plan" })
+      return loadOverview(db, request.user.sub, request.body.date)
+    }
+  )
+
+  fastify.put(
+    "/training/feeling",
+    { schema: { body: FeelingSchema.refine((b) => isNow(b.date), "Date must be today") } },
+    async (request) => {
+      const { date, feeling } = request.body
+      await saveFeeling(db, request.user.sub, date, feeling)
+      return loadOverview(db, request.user.sub, date)
     }
   )
 

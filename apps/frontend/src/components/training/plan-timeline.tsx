@@ -18,13 +18,14 @@ export function PlanTimeline({
     else phases.push({ phase: w.phase, weeks: [w] })
   }
   return (
-    <div className="overflow-x-auto pb-1" data-testid="plan-timeline">
+    // relative: keeps the absolutely placed sr-only texts inside the scroll area
+    <div className="relative overflow-x-auto pb-1" data-testid="plan-timeline">
       <ol className="flex min-w-full gap-3">
         {phases.map((p) => (
           <li
             key={p.weeks[0].start}
-            className="min-w-[4.5rem]"
-            style={{ flexGrow: p.weeks.length }}
+            className="shrink-0"
+            style={{ flexGrow: p.weeks.length, minWidth: Math.max(72, p.weeks.length * 14) }}
           >
             <ol className="flex h-28 items-end gap-1">
               {p.weeks.map((w) => {

@@ -3,14 +3,13 @@
 import { PageHeader } from "@/components/page-header"
 import { type ActivityItem, ActivityRow } from "@/components/summary/activity-row"
 import { CoachTile } from "@/components/summary/coach-tile"
-import { FormScale, formLabel } from "@/components/summary/form-scale"
-import { MetricTile } from "@/components/summary/metric-tile"
+import { LoadCard, type TrainingLoad } from "@/components/summary/load-card"
 import { RecoveryTiles, type WellnessData } from "@/components/summary/recovery-tiles"
 import { WellnessDetail } from "@/components/summary/wellness-detail"
 import { FitnessChart } from "@/components/training/charts"
 import { TodayCard } from "@/components/training/today-card"
 import { useAnalysis } from "@/components/trends/analysis"
-import { Card, MetricLabel } from "@/components/ui/card"
+import { Card } from "@/components/ui/card"
 import { api } from "@/lib/api"
 import { syncNow, useGarminSync } from "@/lib/garmin"
 import { useI18n } from "@/lib/i18n/client"
@@ -20,12 +19,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { RefreshCw } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
-
-interface TrainingLoad {
-  atl: number
-  ctl: number
-  tsb: number
-}
 
 export default function HomePage() {
   const { t, locale } = useI18n()
@@ -101,22 +94,26 @@ export default function HomePage() {
               )}
             </p>
           )}
-          <RecoveryTiles
-            data={wellness}
-            loading={!settled || wellnessLoading}
-            importing={importing}
-            onOpen={setDetail}
-          />
-          <WellnessDetail metric={detail} date={date} onClose={() => setDetail(null)} />
         </>
       )}
 
-      <div className="grid gap-3 lg:grid-cols-[2fr_1fr]">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div data-testid="main-col" className="space-y-3">
           <CoachTile
             enabled={settled && !!status && status.status !== "importing"}
             importing={importing}
           />
+          {connected && (
+            <>
+              <RecoveryTiles
+                data={wellness}
+                loading={!settled || wellnessLoading}
+                importing={importing}
+                onOpen={setDetail}
+              />
+              <WellnessDetail metric={detail} date={date} onClose={() => setDetail(null)} />
+            </>
+          )}
           {analysis && analysis.series.length > 6 && (
             <Card data-testid="home-fitness">
               <div className="flex items-center justify-between pb-2">
@@ -128,6 +125,10 @@ export default function HomePage() {
               <FitnessChart series={analysis.series.slice(-90)} t={t} locale={locale} />
             </Card>
           )}
+        </div>
+
+        <div data-testid="load-col" className="space-y-3">
+          <LoadCard load={stats} />
           <Card>
             <div className="flex items-center justify-between pb-1">
               <h2 className="font-semibold">{t.home.recent}</h2>
@@ -146,33 +147,6 @@ export default function HomePage() {
                 ))}
               </div>
             )}
-          </Card>
-        </div>
-
-        <div data-testid="load-col" className="space-y-3 lg:self-start">
-          <MetricTile
-            label={t.home.fatigue}
-            color="fatigue"
-            value={stats?.atl.toLocaleString(locale)}
-            caption={t.home.load7}
-          />
-          <MetricTile
-            label={t.home.fitness}
-            color="fitness"
-            value={stats?.ctl.toLocaleString(locale)}
-            caption={t.home.load42}
-          />
-          <Card>
-            <div className="flex items-baseline justify-between">
-              <MetricLabel color="form">{t.home.form}</MetricLabel>
-              {stats && <span className="text-sm font-semibold">{formLabel(stats.tsb, t)}</span>}
-            </div>
-            <p className="mt-1 text-4xl font-bold tabular-nums">
-              {stats?.tsb.toLocaleString(locale) ?? "—"}
-            </p>
-            <div className="mt-3">
-              <FormScale tsb={stats?.tsb ?? 0} />
-            </div>
           </Card>
         </div>
       </div>

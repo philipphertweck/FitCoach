@@ -3,12 +3,14 @@ import type {
   CreatePlan,
   DayChange,
   Overview,
+  PlanChange,
   PlanEvent,
   PlanWeek,
   PlanWorkout,
   Readiness,
+  TimeOff,
 } from "@fitcoach/shared"
-import { and, asc, eq, gt, gte } from "drizzle-orm"
+import { and, asc, eq, gte } from "drizzle-orm"
 import type { DB } from "../../db/index.js"
 import {
   type PlannedWorkout,
@@ -27,7 +29,15 @@ import {
 import { assessReadiness } from "../readiness.js"
 import { type LoadDay, loadSeries, sessionLoad } from "../training-load.js"
 import { loadWellness } from "../wellness.js"
-import { type DraftWorkout, type EngineInput, buildPlan, mondayOf, outline } from "./engine.js"
+import {
+  type DraftWorkout,
+  type EngineInput,
+  WINDOW_DAYS,
+  buildPlan,
+  daysOff,
+  mondayOf,
+  outline,
+} from "./engine.js"
 import { HARD, easyRunPace, withTargets } from "./workouts.js"
 
 /** Expected race duration; without data a cautious middle value. */
@@ -88,6 +98,11 @@ export function engineInput(opts: {
   const monday = mondayOf(today)
   const loadOf = (s: Session) => sessionLoad(s, thresholds, female)
   const before = series.filter((d) => d.date < monday && d.date >= shiftDate(monday, -21))
+  // After a longer break the best earlier fitness no longer counts, only today's.
+  const paused = plan.timeOff.some(
+    (t) => t.to < today && t.to >= shiftDate(monday, -21) && daysOff(t) >= 7
+  )
+  const reference = before.length && !paused ? before : series.slice(-1)
   const recent = sessions.filter((s) => s.date >= shiftDate(today, -6))
   const hard = new Set(recent.filter((s) => wasHard(s, loadOf(s))).map((s) => s.date))
   for (const w of stored)
@@ -102,9 +117,10 @@ export function engineInput(opts: {
     availability: plan.availability,
     event: plan.event,
     dayChanges: plan.dayChanges,
+    timeOff: plan.timeOff,
     startDate: plan.startDate,
     today,
-    fitness: Math.max(0, ...(before.length ? before : series.slice(-1)).map((d) => d.ctl)),
+    fitness: Math.max(0, ...reference.map((d) => d.ctl)),
     readiness: readiness.level,
     doneLoad: sessions.filter((s) => s.date >= monday).reduce((sum, s) => sum + loadOf(s), 0),
     doneToday:
@@ -125,6 +141,29 @@ const hashOf = (today: string, drafts: DraftWorkout[]) =>
     .update(JSON.stringify([today, drafts]))
     .digest("hex")
 
+type Brief = PlanChange["after"]
+const brief = (w: DraftWorkout | PlannedWorkout | undefined): Brief =>
+  w ? { sport: w.sport, type: w.type, minutes: w.minutes } : null
+
+/** Days from `from` to before `until` whose workout differs. */
+export function planChanges(
+  before: (DraftWorkout | PlannedWorkout)[],
+  after: DraftWorkout[],
+  from: string,
+  until: string
+): PlanChange[] {
+  const changes: PlanChange[] = []
+  for (let date = from; date < until; date = shiftDate(date, 1)) {
+    const change = {
+      date,
+      before: brief(before.find((w) => w.date === date)),
+      after: brief(after.find((w) => w.date === date)),
+    }
+    if (JSON.stringify(change.before) !== JSON.stringify(change.after)) changes.push(change)
+  }
+  return changes
+}
+
 /** Replaces everything not yet trained with the new plan; past days stay as history. */
 async function saveBuild(
   db: DB,
@@ -142,17 +181,20 @@ async function saveBuild(
       .where(eq(trainingPlans.userId, userId))
       .for("update")
     if (!plan || plan.buildHash === buildHash || (plan.builtFor ?? "") > today) return
-    const mine = eq(plannedWorkouts.userId, userId)
-    await tx
+    const from = doneToday ? shiftDate(today, 1) : today
+    const old = await tx
       .delete(plannedWorkouts)
-      .where(
-        and(mine, doneToday ? gt(plannedWorkouts.date, today) : gte(plannedWorkouts.date, today))
-      )
+      .where(and(eq(plannedWorkouts.userId, userId), gte(plannedWorkouts.date, from)))
+      .returning()
+    // A new plan has nothing to compare with.
+    const changes = plan.builtFor
+      ? planChanges(old, drafts, from, shiftDate(plan.builtFor, WINDOW_DAYS))
+      : []
     if (drafts.length)
       await tx.insert(plannedWorkouts).values(drafts.map((d) => ({ ...d, userId })))
     await tx
       .update(trainingPlans)
-      .set({ builtFor: today, buildHash })
+      .set({ builtFor: today, buildHash, changes })
       .where(eq(trainingPlans.userId, userId))
   })
 }
@@ -193,10 +235,12 @@ function pastWeeks(
  * changed days and ratings all flow in, without any Claude call.
  */
 export async function loadOverview(db: DB, userId: string, today: string): Promise<Overview> {
+  const storedPlan = () =>
+    db.select().from(trainingPlans).where(eq(trainingPlans.userId, userId)).limit(1)
   const [athlete, wellness, [plan]] = await Promise.all([
     loadAthlete(db, userId, today),
     loadWellness(db, userId, today, 61),
-    db.select().from(trainingPlans).where(eq(trainingPlans.userId, userId)).limit(1),
+    storedPlan(),
   ])
   const series = loadSeries(athlete, today)
   const last = series.at(-1)
@@ -214,8 +258,11 @@ export async function loadOverview(db: DB, userId: string, today: string): Promi
     today,
   })
   const built = buildPlan(input)
-  if (isNow(today) && plan.buildHash !== hashOf(today, built.workouts))
+  let changes = plan.changes
+  if (isNow(today) && plan.buildHash !== hashOf(today, built.workouts)) {
     await saveBuild(db, userId, today, input.doneToday, built.workouts)
+    changes = (await storedPlan())[0]?.changes ?? []
+  }
 
   const workouts = (await storedWorkouts(db, userId)).map((w): PlanWorkout => {
     const missed = w.date < today ? "missed" : "planned"
@@ -243,6 +290,8 @@ export async function loadOverview(db: DB, userId: string, today: string): Promi
       availability: plan.availability,
       event: plan.event,
       dayChanges: plan.dayChanges,
+      timeOff: plan.timeOff,
+      changes,
       startDate: plan.startDate,
       workouts,
       weeks: [...pastWeeks(plan, input.eventHours, series, today), ...built.weeks],
@@ -292,8 +341,37 @@ export function changeDay(db: DB, userId: string, change: DayChange): Promise<bo
     const dayChanges =
       change.minutes === null
         ? rest
-        : { ...rest, [change.day]: { minutes: change.minutes, easy: change.easy } }
+        : {
+            ...rest,
+            [change.day]: { minutes: change.minutes, easy: change.easy, pick: change.pick },
+          }
     await tx.update(trainingPlans).set({ dayChanges }).where(eq(trainingPlans.userId, userId))
+    return true
+  })
+}
+
+/**
+ * Replaces the list of holidays and sick days. Earlier changes to days in a new range are dropped,
+ * so that the days really are free; a later change can still open one of them.
+ */
+export function setTimeOff(db: DB, userId: string, timeOff: TimeOff[]): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [plan] = await tx
+      .select({ dayChanges: trainingPlans.dayChanges, timeOff: trainingPlans.timeOff })
+      .from(trainingPlans)
+      .where(eq(trainingPlans.userId, userId))
+      .for("update")
+    if (!plan) return false
+    const covers = (list: TimeOff[], day: string) => list.some((t) => day >= t.from && day <= t.to)
+    const dayChanges = Object.fromEntries(
+      Object.entries(plan.dayChanges).filter(
+        ([day]) => !covers(timeOff, day) || covers(plan.timeOff, day)
+      )
+    )
+    await tx
+      .update(trainingPlans)
+      .set({ timeOff, dayChanges })
+      .where(eq(trainingPlans.userId, userId))
     return true
   })
 }

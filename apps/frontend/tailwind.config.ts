@@ -32,6 +32,11 @@ const config: Config = {
           respiration: "hsl(var(--metric-respiration))",
           spo2: "hsl(var(--metric-spo2))",
         },
+        sport: {
+          run: "hsl(var(--sport-run))",
+          ride: "hsl(var(--sport-ride))",
+          swim: "hsl(var(--sport-swim))",
+        },
         stage: {
           deep: "hsl(var(--stage-deep))",
           rem: "hsl(var(--stage-rem))",

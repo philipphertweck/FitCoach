@@ -1,5 +1,6 @@
 "use client"
 
+import { Feeling } from "@/components/training/feeling"
 import { StepChart } from "@/components/training/step-chart"
 import { WeekStrip } from "@/components/training/week-list"
 import { DayDialog } from "@/components/training/workout-dialog"
@@ -8,10 +9,17 @@ import { Card } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { Dict } from "@/lib/i18n"
 import { useI18n } from "@/lib/i18n/client"
-import { daysBetween, formatDay, formatPaceRange, formatRange, useOverview } from "@/lib/training"
+import {
+  daysBetween,
+  formatDay,
+  formatPaceRange,
+  formatRange,
+  offKind,
+  useOverview,
+} from "@/lib/training"
 import { cn, localDate } from "@/lib/utils"
-import type { PlanEvent, PlanWorkout, Readiness } from "@fitcoach/shared"
-import { ChevronRight, CircleAlert, CircleCheck, Flag } from "lucide-react"
+import type { PlanEvent, PlanView, PlanWorkout, Readiness } from "@fitcoach/shared"
+import { Check, ChevronRight, CircleAlert, CircleCheck, Flag } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
 
@@ -23,43 +31,49 @@ const DOT: Record<Readiness["level"], string> = {
 }
 
 function signalValue(s: Readiness["signals"][number], locale: string) {
-  const unit = { hrv: " ms", rhr: " bpm", sleep: " h", form: "" }[s.key]
+  const unit = { hrv: " ms", rhr: " bpm", sleep: " h", form: "", feeling: "" }[s.key]
   return `${s.value.toLocaleString(locale)}${unit}`
 }
 
-function ReadinessBlock({ readiness }: Readonly<{ readiness: Readiness }>) {
+function ReadinessCard({ readiness }: Readonly<{ readiness: Readiness }>) {
   const { t, locale } = useI18n()
+  const measured = readiness.signals.filter((s) => s.key !== "feeling")
   return (
-    <div data-testid="readiness">
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        {t.plan.readiness.label}
-      </p>
-      <p className="mt-1 flex items-center gap-2 text-2xl font-bold tracking-tight">
-        <span className={cn("h-3 w-3 shrink-0 rounded-full", DOT[readiness.level])} />
-        {t.plan.readiness[readiness.level]}
-      </p>
-      <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
-        {readiness.signals.map((s) => {
-          const Icon = s.ok ? CircleCheck : CircleAlert
-          return (
-            <li key={s.key} className="flex items-center gap-1.5">
-              <Icon
-                role="img"
-                aria-label={s.ok ? t.plan.signalOk : t.plan.signalBad}
-                className={cn(
-                  "h-4 w-4 shrink-0",
-                  s.ok ? "text-metric-form" : "text-metric-fatigue"
-                )}
-              />
-              <span className="text-muted-foreground">{t.plan.signal[s.key]}</span>
-              <span className="ml-auto whitespace-nowrap font-semibold tabular-nums">
-                {signalValue(s, locale)}
-              </span>
-            </li>
-          )
-        })}
-      </ul>
-    </div>
+    <Card data-testid="readiness" className="flex flex-col gap-4 sm:p-5">
+      <div>
+        <h2 className="text-sm font-medium text-muted-foreground">{t.plan.readiness.label}</h2>
+        <p className="mt-0.5 flex items-center gap-2.5 text-2xl font-bold tracking-tight">
+          <span className={cn("h-3 w-3 shrink-0 rounded-full", DOT[readiness.level])} />
+          {t.plan.readiness[readiness.level]}
+        </p>
+      </div>
+      {measured.length > 0 && (
+        <ul className="space-y-2 text-sm">
+          {measured.map((s) => {
+            const Icon = s.ok ? CircleCheck : CircleAlert
+            return (
+              <li key={s.key} className="flex items-center gap-2">
+                <Icon
+                  role="img"
+                  aria-label={s.ok ? t.plan.signalOk : t.plan.signalBad}
+                  className={cn(
+                    "h-4 w-4 shrink-0",
+                    s.ok ? "text-metric-form" : "text-metric-fatigue"
+                  )}
+                />
+                <span className="text-muted-foreground">{t.plan.signal[s.key]}</span>
+                <span className="ml-auto whitespace-nowrap font-semibold tabular-nums">
+                  {signalValue(s, locale)}
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <div className="mt-auto border-t border-border pt-3">
+        <Feeling readiness={readiness} />
+      </div>
+    </Card>
   )
 }
 
@@ -71,38 +85,65 @@ function mainTarget(w: PlanWorkout): string | null {
   return s.heartRate ? formatRange(s.heartRate, "bpm") : null
 }
 
-function TodayWorkout({
-  workout: w,
-  onOpen,
-}: Readonly<{ workout: PlanWorkout | undefined; onOpen: () => void }>) {
+const BAR: Record<PlanWorkout["sport"], string> = {
+  run: "bg-sport-run",
+  ride: "bg-sport-ride",
+  swim: "bg-sport-swim",
+  triathlon: "bg-primary",
+}
+
+const HERO =
+  "hero flex w-full flex-col rounded-[20px] p-5 text-left sm:p-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ring-offset-background"
+
+/** The one thing to know when opening the app: what is on today. */
+function TodayWorkout({ plan, onOpen }: Readonly<{ plan: PlanView; onOpen: () => void }>) {
   const { t } = useI18n()
+  const today = localDate()
+  const w = plan.workouts.find((x) => x.date === today)
+  const off = offKind(plan, today)
   const target = w && mainTarget(w)
+  const restTitle = off ? t.plan.timeOff[off] : t.plan.restDay
   return (
-    <button
-      type="button"
-      data-testid="today-workout"
-      onClick={onOpen}
-      className="w-full rounded-2xl bg-muted/60 p-4 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <span className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+    <button type="button" data-testid="today-workout" onClick={onOpen} className={HERO}>
+      <span className="flex w-full items-center justify-between text-sm font-medium text-white/70">
         {w ? `${t.plan.today} · ${t.plan.sport[w.sport]}` : t.plan.today}
-        <ChevronRight className="h-4 w-4" aria-hidden="true" />
+        {w?.status === "done" ? (
+          <span className="flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-xs font-semibold text-white">
+            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+            {t.plan.done}
+          </span>
+        ) : (
+          <ChevronRight className="h-5 w-5" aria-hidden="true" />
+        )}
       </span>
-      <span className="mt-1 block text-2xl font-bold tracking-tight">
-        {w ? t.plan.type[w.type] : t.plan.restDay}
+      <span className="mt-1 block text-3xl font-bold tracking-tight sm:text-4xl">
+        {w ? t.plan.type[w.type] : restTitle}
       </span>
       {w ? (
         <>
-          <span className="block text-sm text-muted-foreground">
-            {[t.plan.minutes(w.minutes), target, w.status === "done" && t.plan.done]
-              .filter(Boolean)
-              .join(" · ")}
+          <span className="mt-2 flex flex-wrap gap-x-4 text-lg font-semibold tabular-nums">
+            <span>{t.plan.minutes(w.minutes)}</span>
+            {target && <span className="text-white/75">{target}</span>}
           </span>
-          <StepChart steps={w.steps} label={t.plan.type[w.type]} className="mt-3 h-14" />
-          {w.reason && <span className="mt-2 block text-sm">{t.plan.reason[w.reason]}</span>}
+          <span className="mt-auto block w-full pt-6">
+            <StepChart
+              steps={w.steps}
+              label={t.plan.type[w.type]}
+              className="h-20"
+              bar={BAR[w.sport]}
+            />
+          </span>
+          <span className="mt-4 block text-sm leading-relaxed text-white/75">
+            {w.reason ? t.plan.reason[w.reason] : t.plan.why[w.type]}
+          </span>
         </>
       ) : (
-        <span className="block text-sm text-muted-foreground">{t.plan.restHint}</span>
+        <>
+          <span className="mt-2 block text-white/75">
+            {off ? t.plan.timeOff.today : t.plan.restHint}
+          </span>
+          <span className="mt-auto pt-6 text-sm font-semibold">{t.plan.trainAnyway}</span>
+        </>
       )}
     </button>
   )
@@ -115,7 +156,7 @@ export function EventLine({ event, t }: Readonly<{ event: PlanEvent; t: Dict }>)
     <div className="flex items-center gap-3" data-testid="event-line">
       <Flag className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-semibold">{event.name}</span>
+        <span className="block break-words font-semibold leading-snug">{event.name}</span>
         <span className="block text-xs text-muted-foreground">
           {formatDay(event.date, locale, { day: "numeric", month: "long", year: "numeric" })}
         </span>
@@ -140,46 +181,40 @@ export function TodayCard({ enabled }: Readonly<{ enabled: boolean }>) {
         {t.plan.loadFailed}
       </Card>
     )
-  if (!data) return <Skeleton className="h-56 w-full rounded-[20px]" />
+  if (!data) return <Skeleton className="h-72 w-full rounded-[20px]" />
   const { plan, readiness } = data
-  const today = localDate()
   return (
-    <Card data-testid="today-card" className="space-y-4 sm:p-5">
-      <div className="grid gap-4 md:grid-cols-[1fr_1.4fr] md:gap-6">
-        <ReadinessBlock readiness={readiness} />
+    <div data-testid="today-card" className="space-y-3">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_320px]">
         {plan ? (
-          <TodayWorkout
-            workout={plan.workouts.find((w) => w.date === today)}
-            onOpen={() => setDay(today)}
-          />
+          <TodayWorkout plan={plan} onOpen={() => setDay(localDate())} />
         ) : (
-          <div className="flex flex-col items-start justify-center gap-3 rounded-2xl bg-muted/60 p-4">
-            <p className="text-sm">{t.plan.noPlan}</p>
+          <div className={cn(HERO, "items-start justify-center gap-4")}>
+            <p className="max-w-md text-xl font-semibold leading-snug">{t.plan.noPlan}</p>
             <Button asChild>
               <Link href="/plan">{t.plan.create}</Link>
             </Button>
           </div>
         )}
+        <ReadinessCard readiness={readiness} />
       </div>
       {plan && (
-        <>
-          <div>
-            <div className="mb-1 flex items-center justify-between">
-              <h2 className="font-semibold">{t.plan.week}</h2>
-              <Link href="/plan" className="text-sm text-primary">
-                {t.plan.openPlan}
-              </Link>
-            </div>
-            <WeekStrip workouts={plan.workouts} onOpen={setDay} />
+        <Card className="space-y-3 sm:p-5">
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold">{t.plan.week}</h2>
+            <Link href="/plan" className="text-sm font-medium text-primary">
+              {t.plan.openPlan}
+            </Link>
           </div>
+          <WeekStrip workouts={plan.workouts} onOpen={setDay} />
           {plan.event && (
             <div className="border-t border-border pt-3">
               <EventLine event={plan.event} t={t} />
             </div>
           )}
           <DayDialog day={day} plan={plan} onClose={() => setDay(null)} />
-        </>
+        </Card>
       )}
-    </Card>
+    </div>
   )
 }

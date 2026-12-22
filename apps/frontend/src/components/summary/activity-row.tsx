@@ -1,6 +1,7 @@
 "use client"
 
 import { useI18n } from "@/lib/i18n/client"
+import { formatClock } from "@/lib/training"
 import { Activity, Bike, Dumbbell, Footprints, Medal, MonitorPlay, Waves } from "lucide-react"
 import Link from "next/link"
 
@@ -40,9 +41,11 @@ function formatDuration(seconds: number): string {
   return `${h}:${m}`
 }
 
-function formatPace(secPerKm: number): string {
-  const m = Math.floor(secPerKm / 60)
-  return `${m}:${String(Math.round(secPerKm % 60)).padStart(2, "0")} /km`
+/** Speed for rides, pace for everything else. */
+function formatSpeed(secPerKm: number, sport: string, locale: string): string {
+  if (sport.includes("ride"))
+    return `${(3600 / secPerKm).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km/h`
+  return sport === "swim" ? `${formatClock(secPerKm / 10)} /100 m` : `${formatClock(secPerKm)} /km`
 }
 
 export function SportIcon({ sport }: Readonly<{ sport: string }>) {
@@ -65,7 +68,10 @@ export function ActivityRow({
   const sport = a.sportType.toLowerCase()
   const date = new Date(a.startDate).toLocaleDateString(locale, { day: "numeric", month: "short" })
   return (
-    <Link href={`/activities/${a.id}`} className="flex items-center gap-3 py-2.5">
+    <Link
+      href={`/activities/${a.id}`}
+      className="flex items-center gap-3 py-2.5 transition-opacity hover:opacity-70"
+    >
       <SportIcon sport={sport} />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-semibold">
@@ -90,11 +96,13 @@ export function ActivityRow({
             data-testid="row-pace"
             className="hidden w-24 text-right text-sm tabular-nums text-muted-foreground lg:block"
           >
-            {a.averagePaceSecondsPerKm ? formatPace(a.averagePaceSecondsPerKm) : "—"}
+            {a.averagePaceSecondsPerKm
+              ? formatSpeed(a.averagePaceSecondsPerKm, sport, locale)
+              : "—"}
           </span>
         </>
       )}
-      <span className="text-right">
+      <span className="w-16 text-right">
         <span className="block font-bold tabular-nums">
           {a.durationSeconds ? formatDuration(a.durationSeconds) : "—"}
         </span>

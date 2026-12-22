@@ -59,6 +59,8 @@ export const overview = (change: Partial<PlanWorkout> = {}): Overview => ({
       elevationM: null,
     },
     dayChanges: {},
+    timeOff: [],
+    changes: [],
     startDate: day(monday),
     workouts: [{ ...TODAY, ...change }],
     weeks: [

@@ -33,10 +33,14 @@ export function assessReadiness(
     const ok = hours >= 6 && (today.sleepScore == null || today.sleepScore >= 60)
     signals.push({ key: "sleep", ok, value: Math.round(hours * 10) / 10 })
   }
+  // Self-reported wellbeing follows training load more closely than most measured values (Saw 2016).
+  const feeling = today?.feeling
+  if (feeling != null) signals.push({ key: "feeling", ok: feeling < 3, value: feeling })
   // Without any body signal, load alone says nothing about today.
   if (signals.length === 0) return { level: "unknown", signals }
   if (tsb != null) signals.push({ key: "form", ok: tsb > -30, value: tsb })
 
+  if (feeling === 3) return { level: "low", signals }
   const bad = signals.filter((s) => !s.ok).length
   if (bad === 0) return { level: "good", signals }
   return { level: bad === 1 ? "moderate" : "low", signals }

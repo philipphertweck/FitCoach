@@ -2,7 +2,7 @@
 
 import { Markdown } from "@/components/markdown"
 import { PageHeader } from "@/components/page-header"
-import { AnalysisPanels } from "@/components/trends/analysis"
+import { AnalysisPanels, SectionTitle } from "@/components/trends/analysis"
 import {
   type ChartActivity,
   WeeklyChart,
@@ -49,6 +49,7 @@ export default function TrendsPage() {
 
       <div className="space-y-4 lg:grid lg:grid-cols-2 lg:gap-4 lg:space-y-0">
         <AnalysisPanels />
+        <SectionTitle>{t.trends.sections.weeks}</SectionTitle>
         <WeeklyChart
           title={t.trends.distance}
           dataKey="distance"
@@ -56,14 +57,6 @@ export default function TrendsPage() {
           error={isError}
           color="hsl(var(--chart-distance))"
           format={(v) => `${v.toLocaleString(locale)} km`}
-        />
-        <WeeklyChart
-          title={t.trends.duration}
-          dataKey="duration"
-          data={weekly}
-          error={isError}
-          color="hsl(var(--chart-duration))"
-          format={(v) => `${v.toLocaleString(locale)} min`}
         />
         <WeeklyChart
           title={t.trends.avgHeartRate}

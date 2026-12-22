@@ -40,9 +40,10 @@ FitCoach pulls your activities and recovery data from Garmin, computes training 
 
 ## Features
 
-- **Training plan** — for running, cycling, both, or triathlon. Pick an event (built-in race calendar, your own, an event link, or an .ics / .csv file) or a goal such as "build a base". The plan has base, build, peak and taper phases and always fixes only the next 7 days, recalculated daily from your activities, recovery and ratings. If you can't train on a day or miss a session, the rest of the week is re-planned. Works without a Claude key
+- **Training plan** — for running, cycling, both, or triathlon. Pick an event (built-in race calendar, your own, an event link, or an .ics / .csv file) or a goal such as "build a base". The plan has base, build, peak and taper phases and always fixes only the next 7 days, recalculated daily from your activities, recovery and ratings. If you can't train on a day or miss a session, the rest of the week is re-planned, and the app shows what changed. Works without a Claude key
+- **Flexible days** — change the time for a day, pick another workout or sport (also on a rest day), or enter holidays and sick days; after an illness or a long break the plan starts again with easy days
 - **Explained workouts** — intervals with power, pace and heart-rate targets, the reason for each session and links to the research behind it
-- **Readiness** — HRV, resting heart rate, sleep and form combined into one answer: train as planned or go easy
+- **Readiness** — HRV, resting heart rate, sleep, form and how you feel combined into one answer: train as planned or go easy
 - **Daily recap** — a streamed "train or rest today?" recommendation on the Home screen; regenerated only when your data changes (new activity, profile edit)
 - **Coach chat** — persistent multi-turn conversation aware of your activity history and athlete profile
 - **Weekly reports** — distance, duration, heart rate, ATL/CTL and coaching notes
@@ -124,7 +125,7 @@ Afterwards FitCoach syncs whenever you open Home, **at most every 15 minutes**; 
 
 All activity data, wellness data, chat history and credentials live in your own Postgres database. FitCoach makes only these external calls:
 
-- **Anthropic Claude API** — recent activities, sleep, HRV, Body Battery, stress, resting heart rate, your profile, the coming workouts of your training plan, the name and date of your target event and chat messages are sent to generate coaching answers. Opening a wellness detail view sends that one metric's series (up to a year, as weekly averages) with its normal range and trend. Raw Garmin payloads are never sent. See [Anthropic's privacy policy](https://www.anthropic.com/privacy).
+- **Anthropic Claude API** — recent activities, sleep, HRV, Body Battery, stress, resting heart rate, your profile, the coming workouts of your training plan, the name and date of your target event and chat messages are sent to generate coaching answers. Opening a wellness detail view sends that one metric's series (up to a year, as weekly averages) with its normal range and trend. Raw Garmin payloads are never sent, and neither are your entered feeling, holidays and sick days; workouts that the plan adapted carry a short reason such as `easing_in`. See [Anthropic's privacy policy](https://www.anthropic.com/privacy).
 - **Garmin** — the data source; data is fetched and stored locally.
 - **Event links** — only when you paste an event link and click *Read details*, your server fetches that page. 
 - **GitHub** — at most once a day your server fetches the public race calendar (`RACE_CALENDAR_URL`). No user data is sent.
@@ -170,10 +171,11 @@ The plan comes from fixed rules in `apps/api/src/services/plan/engine.ts`, not f
 | Hard intervals of at least 4 minutes | [Rosenblat et al. 2020](https://doi.org/10.1007/s40279-020-01264-1) |
 | 8–14 days of taper, 41–60 % less volume, intensity kept | [Wang et al. 2023](https://doi.org/10.1371/journal.pone.0282838) |
 | No single run more than 10 % longer than the longest of the last 30 days | [Schuster Brandt Frandsen et al. 2025](https://doi.org/10.1136/bjsports-2024-109380) |
+| Feeling worn out makes the day easy, even with good measured values | [Saw et al. 2016](https://doi.org/10.1136/bjsports-2015-094758) |
 | Recovery decides whether a hard day stays hard | [Nuuttila et al. 2022](https://doi.org/10.1249/MSS.0000000000002968) |
 | HRV alone changes nothing | [Düking et al. 2021](https://doi.org/10.1016/j.jsams.2021.04.012) |
 
-Weekly load steps, zones, recovery weeks and triathlon details are common coaching rules of thumb, and the app says so.
+Weekly load steps, zones, recovery weeks, the easy days after a break and triathlon details are common coaching rules of thumb, and the app says so.
 
 ### Race calendar
 
@@ -200,7 +202,9 @@ All routes except `/auth/*` require a valid `fitcoach_token` cookie.
 | `GET` | `/training/analysis?date=` | Thresholds, load series, volume, intensity, power curve, predictions, efficiency |
 | `POST` | `/training/plan` | Create or change the plan |
 | `DELETE` | `/training/plan` | End the plan |
-| `PUT` | `/training/plan/day` | Change the time for one day — body `{ day, minutes, easy, date }` |
+| `PUT` | `/training/plan/day` | Change one day — body `{ day, minutes, easy, pick, date }`; `pick` = `{ sport, type }` |
+| `PUT` | `/training/plan/time-off` | Replace holidays and sick days — body `{ timeOff: [{ from, to, kind }], date }` |
+| `PUT` | `/training/feeling` | How you feel today — body `{ feeling, date }` (1 fresh, 2 normal, 3 worn out, null clears) |
 | `PUT` | `/training/workouts/:id/rating` | Rate a workout — body `{ rating }` (1 too easy, 2 right, 3 too hard) |
 | `GET` | `/events?date=` | Race calendar plus your own events |
 | `POST` | `/events` | Save an own event |
@@ -238,7 +242,7 @@ apiKeys              userId, provider ("anthropic" | "garmin"), encryptedKey*   
 garminSync           userId (PK), status, lastSyncedAt, lastError, keyExpiresAt, importedAt,
                      historyBackfilledAt
 dailyWellness        userId, date, sleep, HRV, Body Battery, stress, resting HR, respiration,
-                     SpO2, calories                                              UNIQUE(userId, date)
+                     SpO2, calories, feeling (own input)                         UNIQUE(userId, date)
 userProfiles         userId (PK), sex, weightKg, heightCm, maxHeartRate, ftpWatts,
                      thresholdHeartRate, thresholdPaceSecondsPerKm, swimPaceSecondsPer100m, …
 activities           userId, externalId, source, sportType, startDate, duration, distance,
@@ -250,7 +254,7 @@ weeklyReports        userId, weekStart, summary, metrics (jsonb)                
 wellnessNotes        userId, metric, period, inputHash, content, tokensUsed, generatedAt
                      UNIQUE(userId, metric, period)
 trainingPlans        userId (PK), sport, goal, level, availability, event, dayChanges (jsonb),
-                     startDate, builtFor, buildHash
+                     timeOff (jsonb), changes (jsonb), startDate, builtFor, buildHash
 plannedWorkouts      userId, date, sport, type, minutes, load, phase, reason, steps (jsonb),
                      rating                                                      UNIQUE(userId, date)
 raceEvents           userId, name, sport, date, location, distanceKm, elevationM, url

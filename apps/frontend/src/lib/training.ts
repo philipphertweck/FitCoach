@@ -1,5 +1,5 @@
-import type { Overview, Target } from "@fitcoach/shared"
-import { useQuery } from "@tanstack/react-query"
+import type { Overview, PlanView, Target } from "@fitcoach/shared"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { api } from "./api"
 import { localDate } from "./utils"
 
@@ -14,6 +14,23 @@ export function useOverview(enabled = true) {
     enabled,
   })
 }
+
+/** Sends a change; the API answers with the re-planned overview. */
+export function usePlanUpdate<T extends object>(path: string) {
+  const qc = useQueryClient()
+  const date = localDate()
+  return useMutation({
+    mutationFn: (body: T) => api.put<Overview>(path, { ...body, date }),
+    onSuccess: (o) => {
+      qc.setQueryData(overviewKey(date), o)
+      void qc.invalidateQueries({ queryKey: ["recap"] })
+    },
+  })
+}
+
+/** "holiday" or "sick" when the day is taken off. */
+export const offKind = (plan: Pick<PlanView, "timeOff">, day: string) =>
+  plan.timeOff.find((o) => day >= o.from && day <= o.to)?.kind
 
 export const addDays = (date: string, n: number) => {
   const d = new Date(`${date}T00:00:00Z`)

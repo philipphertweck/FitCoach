@@ -26,6 +26,7 @@ const input = (over: Partial<EngineInput> = {}): EngineInput => ({
   availability: [60, 60, 60, 60, 0, 120, 120],
   event: null,
   dayChanges: {},
+  timeOff: [],
   startDate: MONDAY,
   today: MONDAY,
   fitness: 40,
@@ -256,5 +257,96 @@ describe("buildPlan", () => {
       new Set(["run", "ride", "swim", "triathlon"])
     )
     expect(workouts.some((w) => w.type === "brick")).toBe(true)
+  })
+})
+
+describe("time off", () => {
+  const holiday = { from: "2027-01-06", to: "2027-01-10", kind: "holiday" as const }
+  const week = (from: string, i: EngineInput) =>
+    buildPlan(i).workouts.filter((w) => w.date >= from && w.date < shiftDate(from, 7))
+
+  it("keeps the days free and does not stretch the others", () => {
+    const usual = week(MONDAY, input())
+    const off = week(MONDAY, input({ timeOff: [holiday] }))
+    expect(off.map((w) => w.date).every((d) => d < holiday.from)).toBe(true)
+    expect(off.length).toBeGreaterThan(0)
+    expect(Math.max(...off.map((w) => w.minutes))).toBeLessThanOrEqual(
+      Math.max(...usual.map((w) => w.minutes))
+    )
+  })
+  it("lets the athlete open a single day of a holiday", () => {
+    const dayChanges = { "2027-01-07": { minutes: 60, easy: false } }
+    const dates = week(MONDAY, input({ timeOff: [holiday], dayChanges })).map((w) => w.date)
+    expect(dates).toContain("2027-01-07")
+    expect(dates).not.toContain("2027-01-09")
+  })
+  it("returns with easy days after an illness, without longer sessions afterwards", () => {
+    const sick = { from: MONDAY, to: "2027-01-06", kind: "sick" as const }
+    const plan = week(MONDAY, input({ timeOff: [sick] }))
+    const easing = plan.filter((w) => w.date <= "2027-01-09")
+    expect(easing.length).toBeGreaterThan(0)
+    expect(easing.every((w) => w.type === "recovery" && w.reason === "easing_in")).toBe(true)
+    const longest = Math.max(...week(MONDAY, input()).map((w) => w.minutes))
+    expect(Math.max(...plan.map((w) => w.minutes))).toBeLessThanOrEqual(longest)
+  })
+  it("eases in after a long holiday but not after a short one", () => {
+    const resume = (to: string) =>
+      buildPlan(input({ timeOff: [{ ...holiday, to }] })).workouts.filter((w) => w.date > to)
+    expect(resume("2027-01-10").some((w) => w.reason === "easing_in")).toBe(false)
+    expect(resume("2027-01-17")[0].reason).toBe("easing_in")
+  })
+  it("survives a whole plan of time off", () => {
+    const timeOff = [{ from: MONDAY, to: "2027-03-31", kind: "sick" as const }]
+    expect(buildPlan(input({ timeOff })).workouts).toEqual([])
+  })
+})
+
+describe("chosen workouts", () => {
+  const THURSDAY = "2027-01-07"
+  const pick = (
+    type: "vo2" | "long" | "endurance",
+    minutes = 60,
+    sport: "run" | "ride" = "run"
+  ) => ({
+    minutes,
+    easy: false,
+    pick: { sport, type },
+  })
+  const on = (date: string, i: EngineInput) => buildPlan(i).workouts.find((w) => w.date === date)
+
+  it("plans the choice, also on a rest day and in another sport", () => {
+    const friday = "2027-01-08"
+    expect(on(friday, input())).toBeUndefined()
+    const dayChanges = { [friday]: pick("endurance", 45, "ride") }
+    expect(on(friday, input({ dayChanges }))).toMatchObject({
+      sport: "ride",
+      type: "endurance",
+      reason: "picked",
+    })
+  })
+  it("keeps its own hard days 48 hours away from a chosen one", () => {
+    for (const phase of ["base", "faster"] as const) {
+      const i = input({
+        goal: phase,
+        level: "competitive",
+        dayChanges: { [THURSDAY]: pick("vo2") },
+      })
+      expect(on(THURSDAY, i)?.type).toBe("vo2")
+      const hard = buildPlan(i).workouts.filter((w) => HARD.has(w.type) && w.date !== THURSDAY)
+      expect(hard.every((w) => days(w.date, THURSDAY) >= 2)).toBe(true)
+    }
+  })
+  it("has one long session when the athlete chose another day for it", () => {
+    const { workouts } = buildPlan(input({ dayChanges: { [THURSDAY]: pick("long", 120) } }))
+    const long = workouts.filter((w) => w.type === "long" && w.date <= "2027-01-10")
+    expect(long.map((w) => w.date)).toEqual([THURSDAY])
+  })
+  it("turns a hard choice easy when recovery is low, time is short or the race is near", () => {
+    const today = (o: Partial<EngineInput>, minutes = 60) =>
+      on(MONDAY, input({ dayChanges: { [MONDAY]: pick("vo2", minutes) }, ...o }))
+    expect(today({})?.type).toBe("vo2")
+    expect(today({ readiness: "low" })).toMatchObject({ type: "recovery", reason: "low_readiness" })
+    expect(today({}, 30)).toMatchObject({ type: "endurance", reason: "day_changed" })
+    expect(today({ goal: "event", event: race("2027-01-06") })?.type).toBe("endurance")
   })
 })

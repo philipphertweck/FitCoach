@@ -116,7 +116,9 @@ test.describe("Summary", () => {
     test(`TSB ${stats.tsb} shows ${label}`, async ({ authedPage }) => {
       await mockGet(authedPage, "/activities/stats", stats)
       await authedPage.goto("/")
-      await expect(authedPage.getByText(label, { exact: true })).toBeVisible()
+      await expect(
+        authedPage.getByTestId("load-col").getByText(label, { exact: true })
+      ).toBeVisible()
     })
   }
 

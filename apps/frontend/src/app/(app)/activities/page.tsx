@@ -63,8 +63,8 @@ export default function ActivitiesPage() {
       <PageHeader title={t.activities.title} subtitle={t.activities.total(data?.total ?? 0)} />
 
       {/* Filters */}
-      <Card className="space-y-3">
-        <div className="-mx-1 overflow-x-auto px-1 pb-1">
+      <Card className="space-y-3 lg:flex lg:items-center lg:justify-between lg:gap-4 lg:space-y-0">
+        <div className="-mx-1 overflow-x-auto px-1">
           <Segmented
             aria-label={t.activities.sport}
             value={sport}

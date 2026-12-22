@@ -39,6 +39,8 @@ export const PlanReasonSchema = z.enum([
   "taper",
   "low_readiness",
   "day_changed",
+  "picked",
+  "easing_in",
   "run_cap",
 ])
 export type PlanReason = z.infer<typeof PlanReasonSchema>
@@ -100,14 +102,44 @@ export const CreatePlanSchema = z
   )
 export type CreatePlan = z.infer<typeof CreatePlanSchema>
 
-export const DayChangeSchema = z.object({
-  day: z.iso.date(),
-  /** null = back to the weekly default */
-  minutes: minutes.nullable(),
-  easy: z.boolean().default(false),
+/** Workouts an athlete can choose for a day; the others only make sense inside the plan. */
+export const PICK_TYPES = ["recovery", "endurance", "long", "tempo", "threshold", "vo2"] as const
+export const PICK_SPORTS = ["run", "ride", "swim"] as const
+const WorkoutPickSchema = z.object({ sport: z.enum(PICK_SPORTS), type: z.enum(PICK_TYPES) })
+export type WorkoutPick = z.infer<typeof WorkoutPickSchema>
+
+export const DayChangeSchema = z
+  .object({
+    day: z.iso.date(),
+    /** null = back to the weekly default */
+    minutes: minutes.nullable(),
+    easy: z.boolean().default(false),
+    /** The athlete's own choice of workout for this day. */
+    pick: WorkoutPickSchema.optional(),
+    date: z.iso.date(),
+  })
+  .refine((c) => !c.pick || (c.minutes ?? 0) >= 20, "A chosen workout needs at least 20 minutes")
+export type DayChange = z.infer<typeof DayChangeSchema>
+
+const MAX_DAYS_OFF = 90
+export const TimeOffSchema = z
+  .object({ from: z.iso.date(), to: z.iso.date(), kind: z.enum(["holiday", "sick"]) })
+  .refine((t) => {
+    const days = (Date.parse(t.to) - Date.parse(t.from)) / 86_400_000
+    return days >= 0 && days < MAX_DAYS_OFF
+  }, "Time off must last 1 to 90 days")
+export type TimeOff = z.infer<typeof TimeOffSchema>
+/** Replaces the whole list. */
+export const SetTimeOffSchema = z.object({
+  timeOff: z.array(TimeOffSchema).max(20),
   date: z.iso.date(),
 })
-export type DayChange = z.infer<typeof DayChangeSchema>
+
+/** How the athlete feels today: 1 fresh, 2 normal, 3 worn out; null clears it. */
+export const FeelingSchema = z.object({
+  feeling: z.number().int().min(1).max(3).nullable(),
+  date: z.iso.date(),
+})
 
 export type Target = { low: number; high: number }
 export type Step = {
@@ -140,7 +172,7 @@ export type PlanWorkout = {
 
 export type ReadinessLevel = "good" | "moderate" | "low" | "unknown"
 export type ReadinessSignal = {
-  key: "hrv" | "rhr" | "sleep" | "form"
+  key: "hrv" | "rhr" | "sleep" | "form" | "feeling"
   ok: boolean
   value: number
 }
@@ -154,7 +186,11 @@ export type PlanWeek = {
   minutes: number
 }
 
-export type DayChanges = Record<string, { minutes: number; easy: boolean }>
+export type DayChanges = Record<string, { minutes: number; easy: boolean; pick?: WorkoutPick }>
+
+type WorkoutBrief = Pick<PlanWorkout, "sport" | "type" | "minutes">
+/** One day that the latest re-planning changed; null = rest day. */
+export type PlanChange = { date: string; before: WorkoutBrief | null; after: WorkoutBrief | null }
 
 export type PlanView = {
   sport: PlanSport
@@ -163,6 +199,9 @@ export type PlanView = {
   availability: number[]
   event: PlanEvent | null
   dayChanges: DayChanges
+  timeOff: TimeOff[]
+  /** What the latest re-planning changed within the days that were already planned. */
+  changes: PlanChange[]
   startDate: string
   workouts: PlanWorkout[]
   weeks: PlanWeek[]
@@ -254,6 +293,12 @@ export const TRAINING_SOURCES = {
     title:
       "Individualized endurance training based on recovery and training status in recreational runners",
     url: doi("10.1249/MSS.0000000000002968"),
+  },
+  feeling: {
+    label: "Saw et al. 2016, Br J Sports Med",
+    title:
+      "Monitoring the athlete training response: subjective self-reported measures trump commonly used objective measures: a systematic review",
+    url: doi("10.1136/bjsports-2015-094758"),
   },
   hrv: {
     label: "Düking et al. 2021, J Sci Med Sport",

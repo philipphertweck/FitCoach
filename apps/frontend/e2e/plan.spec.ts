@@ -187,6 +187,96 @@ test.describe("Active plan", () => {
     await expect(page.getByTestId(`day-${day(1)}`)).toContainText("Threshold")
   })
 
+  test("another workout can be chosen on a rest day", async ({ authedPage: page }) => {
+    await mockGet(page, /\/training\/overview\?/, overview())
+    const replanned = overview()
+    if (replanned.plan) {
+      const own = {
+        ...replanned.plan.workouts[0],
+        id: "c",
+        date: day(2),
+        reason: "picked" as const,
+      }
+      replanned.plan.workouts.push(own)
+      replanned.plan.dayChanges = {
+        [day(2)]: { minutes: 60, easy: false, pick: { sport: "ride", type: "threshold" } },
+      }
+    }
+    await mockPut(page, "/training/plan/day", replanned)
+    await page.goto("/plan")
+    await page.getByTestId(`day-${day(2)}`).click()
+    const options = page.getByTestId("pick-workout")
+    await options.getByRole("radio", { name: "Cycling" }).click()
+    const body = await jsonBody(page, "/training/plan/day", "PUT", () =>
+      options.getByRole("button", { name: "Threshold" }).click()
+    )
+    expect(body).toEqual({
+      day: day(2),
+      date: day(0),
+      minutes: 60,
+      easy: false,
+      pick: { sport: "ride", type: "threshold" },
+    })
+    await expect(options.getByRole("button", { name: "Threshold" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    )
+    await expect(page.getByTestId("day-dialog")).toContainText("Your choice")
+    const reset = await jsonBody(page, "/training/plan/day", "PUT", () =>
+      page.getByRole("button", { name: "Back to default" }).click()
+    )
+    expect(reset).toMatchObject({ day: day(2), minutes: null })
+  })
+
+  test("a holiday is added, shown in the week and removed", async ({ authedPage: page }) => {
+    await mockGet(page, /\/training\/overview\?/, overview())
+    const off = { from: day(1), to: day(4), kind: "sick" as const }
+    const away = overview()
+    if (away.plan) {
+      away.plan.timeOff = [off]
+      const tempo = { sport: "run", type: "tempo", minutes: 50 } as const
+      away.plan.changes = [{ date: day(1), before: tempo, after: null }]
+    }
+    await mockPut(page, "/training/plan/time-off", away)
+    await page.goto("/plan")
+    const card = page.getByTestId("time-off")
+    await card.getByRole("button", { name: "Add dates" }).click()
+    await card.getByRole("radio", { name: "Sick" }).click()
+    await card.getByLabel("From").fill(day(1))
+    await card.getByLabel("To", { exact: true }).fill(day(0))
+    await expect(card.getByRole("button", { name: "Add", exact: true })).toBeDisabled()
+    await card.getByLabel("To", { exact: true }).fill(day(4))
+    const added = await jsonBody(page, "/training/plan/time-off", "PUT", () =>
+      card.getByRole("button", { name: "Add", exact: true }).click()
+    )
+    expect(added).toEqual({ timeOff: [off], date: day(0) })
+    await expect(page.getByTestId(`day-${day(2)}`)).toContainText("Sick")
+    await expect(page.getByTestId("plan-changes")).toContainText("Tempo, 50 min")
+    const removed = await jsonBody(page, "/training/plan/time-off", "PUT", () =>
+      card.getByRole("button", { name: /^Remove: Sick/ }).click()
+    )
+    expect(removed.timeOff).toEqual([])
+  })
+
+  test("the own feeling is sent and changes the day", async ({ authedPage: page }) => {
+    await mockGet(page, /\/training\/overview\?/, overview())
+    const tired = overview({ type: "recovery", reason: "low_readiness" })
+    tired.readiness = { level: "low", signals: [{ key: "feeling", ok: false, value: 3 }] }
+    await mockPut(page, "/training/feeling", tired)
+    await page.goto("/")
+    const body = await jsonBody(page, "/training/feeling", "PUT", () =>
+      page.getByTestId("readiness").getByRole("button", { name: "Worn out" }).click()
+    )
+    expect(body).toEqual({ feeling: 3, date: day(0) })
+    await expect(page.getByTestId("readiness")).toContainText("Recover today")
+    await expect(page.getByTestId("today-workout")).toContainText("you feel worn out")
+    // A second tap takes it back.
+    const undo = await jsonBody(page, "/training/feeling", "PUT", () =>
+      page.getByTestId("readiness").getByRole("button", { name: "Worn out" }).click()
+    )
+    expect(undo.feeling).toBeNull()
+  })
+
   test("a finished workout can be rated", async ({ authedPage: page }) => {
     const done = overview({ status: "done" })
     await mockGet(page, /\/training\/overview\?/, done)

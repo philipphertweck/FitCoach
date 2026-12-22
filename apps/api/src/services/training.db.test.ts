@@ -8,7 +8,15 @@ import * as schema from "../db/schema.js"
 import { loadAnalysis } from "./analysis.js"
 import { shiftDate } from "./athlete.js"
 import { deleteEvent, listEvents, saveEvents } from "./events.js"
-import { changeDay, createPlan, deletePlan, loadOverview, rateWorkout } from "./plan/plan.js"
+import {
+  changeDay,
+  createPlan,
+  deletePlan,
+  loadOverview,
+  rateWorkout,
+  setTimeOff,
+} from "./plan/plan.js"
+import { saveFeeling } from "./wellness.js"
 
 // Runs against a real Postgres, only when one is named explicitly (CI does).
 const url = process.env.TEST_DATABASE_URL
@@ -100,6 +108,32 @@ describe.skipIf(!url)("training with a real database", () => {
     expect((await overview()).plan?.workouts.some((w) => w.date === day)).toBe(false)
     await changeDay(db, userId, { day, minutes: null, easy: false, date: today })
     expect((await overview()).plan?.workouts.some((w) => w.date === day)).toBe(true)
+  })
+
+  it("shows what a change did, plans around time off and reacts to the feeling", async () => {
+    const day = (await overview()).plan?.workouts.find((w) => w.date > today)?.date ?? ""
+    await changeDay(db, userId, { day, minutes: 0, easy: false, date: today })
+    const changed = (await overview()).plan?.changes ?? []
+    expect(changed.find((c) => c.date === day)).toMatchObject({ after: null })
+    // Reading again must not wipe the list.
+    expect((await overview()).plan?.changes).toEqual(changed)
+
+    const off = { from: today, to: shiftDate(today, 6), kind: "holiday" as const }
+    expect(await setTimeOff(db, userId, [off])).toBe(true)
+    const away = (await overview()).plan
+    expect(away?.workouts).toEqual([])
+    expect(away?.dayChanges).toEqual({})
+    expect(await setTimeOff(db, "00000000-0000-4000-8000-000000000000", [off])).toBe(false)
+    await setTimeOff(db, userId, [])
+    expect((await overview()).plan?.workouts.length).toBeGreaterThan(1)
+
+    await saveFeeling(db, userId, today, 3)
+    const tired = await overview()
+    expect(tired.readiness.level).toBe("low")
+    const now = tired.plan?.workouts.find((w) => w.date === today)
+    if (now) expect(now.type).toBe("recovery")
+    await saveFeeling(db, userId, today, null)
+    expect((await overview()).readiness.level).toBe("unknown")
   })
 
   it("keeps past workouts and marks them done or missed", async () => {

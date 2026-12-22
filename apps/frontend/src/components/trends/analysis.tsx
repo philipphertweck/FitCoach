@@ -29,6 +29,11 @@ export function useAnalysis() {
   })
 }
 
+/** Heading across the chart grid. */
+export function SectionTitle({ children }: Readonly<{ children: ReactNode }>) {
+  return <h2 className="px-1 pt-3 text-lg font-bold tracking-tight lg:col-span-2">{children}</h2>
+}
+
 function Panel({
   title,
   hint,
@@ -52,7 +57,7 @@ function Panel({
     <Card data-testid="analysis-panel" className={cn(wide && "lg:col-span-2")}>
       <div className="mb-3 flex items-start justify-between gap-3">
         <div>
-          <h2 className="font-semibold">{title}</h2>
+          <h3 className="font-semibold">{title}</h3>
           {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
         </div>
         {action}
@@ -181,6 +186,7 @@ export function AnalysisPanels() {
   const hasPower = a.power.year.some((p) => p.watts)
   return (
     <>
+      <SectionTitle>{t.trends.sections.load}</SectionTitle>
       <Panel
         title={t.analysis.fitness}
         hint={ramp}
@@ -212,6 +218,7 @@ export function AnalysisPanels() {
       >
         {a.distribution && <Intensity d={a.distribution} />}
       </Panel>
+      <SectionTitle>{t.trends.sections.performance}</SectionTitle>
       <Panel
         title={t.analysis.thresholds}
         sources={["ftp"]}

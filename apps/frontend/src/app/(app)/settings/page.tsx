@@ -326,7 +326,7 @@ export default function SettingsPage() {
                 onChange={(e) =>
                   setProfileForm((p) => ({ ...p, sex: (e.target.value || null) as Profile["sex"] }))
                 }
-                className="flex h-9 w-full rounded-xl border-0 bg-muted px-3 py-1 text-sm"
+                className="flex h-10 w-full rounded-xl border-0 bg-muted px-3 py-2 text-sm"
               >
                 <option value="">{t.settings.sexNone}</option>
                 <option value="male">{t.settings.sexMale}</option>

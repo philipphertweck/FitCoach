@@ -146,6 +146,11 @@ describe("assessReadiness", () => {
   it("is unknown without body data", () => {
     expect(assessReadiness([], date, -50)).toEqual({ level: "unknown", signals: [] })
   })
+  it("trusts the athlete who feels worn out, but not a fresh feeling over bad values", () => {
+    expect(assessReadiness(rows({ feeling: 3 }), date, -5).level).toBe("low")
+    expect(assessReadiness(rows({ feeling: 1 }), date, -5).level).toBe("good")
+    expect(assessReadiness(rows({ feeling: 1, hrvLastNight: 30 }), date, -5).level).toBe("moderate")
+  })
 })
 
 describe("workouts", () => {
@@ -228,6 +233,8 @@ describe("plan inputs", () => {
       availability: [60, 60, 60, 60, 60, 60, 60],
       event: null,
       dayChanges: {},
+      timeOff: [],
+      changes: [],
       startDate: "2027-01-01",
     } as unknown as TrainingPlan
     const input = engineInput({

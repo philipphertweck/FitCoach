@@ -1,11 +1,13 @@
 "use client"
 
 import { SportIcon } from "@/components/summary/activity-row"
+import { StepChart } from "@/components/training/step-chart"
 import type { Dict } from "@/lib/i18n"
 import { useI18n } from "@/lib/i18n/client"
 import { addDays, formatDay, mondayOf } from "@/lib/training"
+import { offKind } from "@/lib/training"
 import { cn, localDate } from "@/lib/utils"
-import type { PlanWorkout } from "@fitcoach/shared"
+import type { PlanView, PlanWorkout } from "@fitcoach/shared"
 import { Check, Moon } from "lucide-react"
 
 const status = (w: PlanWorkout, t: Dict) => {
@@ -16,15 +18,17 @@ const status = (w: PlanWorkout, t: Dict) => {
 /** The seven days from `start`; every day opens its details. */
 export function WeekList({
   start,
-  workouts,
+  plan,
   onOpen,
-}: Readonly<{ start: string; workouts: PlanWorkout[]; onOpen: (day: string) => void }>) {
+}: Readonly<{ start: string; plan: PlanView; onOpen: (day: string) => void }>) {
   const { t, locale } = useI18n()
   const today = localDate()
   return (
     <ul className="divide-y divide-border">
       {Array.from({ length: 7 }, (_, i) => addDays(start, i)).map((day) => {
-        const w = workouts.find((x) => x.date === day)
+        const w = plan.workouts.find((x) => x.date === day)
+        const off = offKind(plan, day)
+        const free = off ? t.plan.timeOff[off] : t.plan.restDay
         const state = w && status(w, t)
         return (
           <li key={day}>
@@ -33,7 +37,7 @@ export function WeekList({
               data-testid={`day-${day}`}
               onClick={() => onOpen(day)}
               className={cn(
-                "flex w-full items-center gap-3 rounded-xl py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "flex w-full items-center gap-3 rounded-xl py-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 w?.status === "missed" && "opacity-60"
               )}
             >
@@ -61,7 +65,7 @@ export function WeekList({
                 <span
                   className={cn("block truncate", w ? "font-semibold" : "text-muted-foreground")}
                 >
-                  {w ? t.plan.type[w.type] : t.plan.restDay}
+                  {w ? t.plan.type[w.type] : free}
                 </span>
                 {w && (
                   <span className="block truncate text-xs text-muted-foreground">
@@ -69,11 +73,18 @@ export function WeekList({
                   </span>
                 )}
               </span>
+              {w && (
+                <span className="hidden w-32 shrink-0 sm:block">
+                  <StepChart steps={w.steps} label={t.plan.stepsTitle} className="h-8" />
+                </span>
+              )}
               {w?.status === "done" && (
                 <Check className="h-5 w-5 shrink-0 text-metric-form" aria-hidden="true" />
               )}
               {w && (
-                <span className="shrink-0 font-bold tabular-nums">{t.plan.minutes(w.minutes)}</span>
+                <span className="w-20 shrink-0 text-right font-bold tabular-nums">
+                  {t.plan.minutes(w.minutes)}
+                </span>
               )}
             </button>
           </li>
@@ -132,6 +143,9 @@ export function WeekStrip({
               </span>
             )}
             <span className="text-xs font-semibold tabular-nums">{w ? w.minutes : "–"}</span>
+            <span className="hidden w-full truncate px-1 text-xs text-muted-foreground lg:block">
+              {w ? t.plan.type[w.type] : t.plan.restDay}
+            </span>
           </button>
         )
       })}

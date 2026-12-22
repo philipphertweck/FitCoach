@@ -2,24 +2,29 @@
 
 import { StepChart, withStart } from "@/components/training/step-chart"
 import { Button } from "@/components/ui/button"
+import { Segmented } from "@/components/ui/segmented"
 import { api } from "@/lib/api"
 import type { Dict } from "@/lib/i18n"
 import { useI18n } from "@/lib/i18n/client"
-import { formatDay, formatPaceRange, formatRange, overviewKey } from "@/lib/training"
+import { formatDay, formatPaceRange, formatRange, offKind, usePlanUpdate } from "@/lib/training"
 import { localDate } from "@/lib/utils"
 import {
-  type Overview,
+  type DayChange,
+  PICK_SPORTS,
+  PICK_TYPES,
   type PlanReason,
   type PlanView,
   type PlanWorkout,
   type Step,
   TRAINING_SOURCES,
   type TrainingSource,
+  type WorkoutPick,
   type WorkoutType,
 } from "@fitcoach/shared"
 import * as Dialog from "@radix-ui/react-dialog"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { X } from "lucide-react"
+import { RotateCcw, X } from "lucide-react"
+import { useState } from "react"
 
 const TYPE_SOURCES: Record<WorkoutType, TrainingSource[]> = {
   recovery: [],
@@ -35,8 +40,10 @@ const TYPE_SOURCES: Record<WorkoutType, TrainingSource[]> = {
 const REASON_SOURCES: Record<PlanReason, TrainingSource[]> = {
   recovery_week: [],
   taper: ["taper"],
-  low_readiness: ["recovery", "hrv"],
+  low_readiness: ["recovery", "feeling"],
   day_changed: [],
+  picked: [],
+  easing_in: [],
   run_cap: ["runSpike"],
 }
 
@@ -104,13 +111,13 @@ export function DayDialog({
   return (
     <Dialog.Root open={day !== null} onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/30" />
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
         <Dialog.Content
           data-testid="day-dialog"
           aria-describedby={undefined}
           className="fixed inset-x-0 bottom-0 z-50 max-h-[88vh] overflow-y-auto rounded-t-[20px] bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-[560px] sm:max-w-[calc(100vw-2rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[20px] sm:p-5"
         >
-          {day && <Body day={day} plan={plan} />}
+          {day && <Body key={day} day={day} plan={plan} />}
           <Dialog.Close
             aria-label={t.detail.close}
             className="absolute right-3 top-3 rounded-full p-1.5 text-muted-foreground hover:text-foreground"
@@ -127,6 +134,8 @@ function Body({ day, plan }: Readonly<{ day: string; plan: PlanView }>) {
   const { t, locale } = useI18n()
   const workout = plan.workouts.find((w) => w.date === day)
   const today = localDate()
+  const off = offKind(plan, day)
+  const free = off ? t.plan.timeOff[off] : t.plan.restDay
   return (
     <div className="space-y-4">
       <div className="pr-8">
@@ -134,7 +143,7 @@ function Body({ day, plan }: Readonly<{ day: string; plan: PlanView }>) {
           {formatDay(day, locale, { weekday: "long", day: "numeric", month: "long" })}
         </p>
         <Dialog.Title className="text-2xl font-bold tracking-tight">
-          {workout ? t.plan.type[workout.type] : t.plan.restDay}
+          {workout ? t.plan.type[workout.type] : free}
         </Dialog.Title>
         <p className="text-sm text-muted-foreground">
           {workout ? (
@@ -143,14 +152,14 @@ function Body({ day, plan }: Readonly<{ day: string; plan: PlanView }>) {
               {workout.load}
             </span>
           ) : (
-            t.plan.restHint
+            t.plan[off ? "offHint" : "restHint"]
           )}
         </p>
       </div>
       {workout && <WorkoutBody workout={workout} />}
       {workout?.status === "done" && <Rating workout={workout} />}
       {day >= today && workout?.status !== "done" && workout?.type !== "event" && (
-        <DayTime day={day} plan={plan} />
+        <DayOptions day={day} plan={plan} workout={workout} />
       )}
     </div>
   )
@@ -224,62 +233,108 @@ function Rating({ workout }: Readonly<{ workout: PlanWorkout }>) {
 }
 
 const TIMES = [30, 45, 60, 90, 120, 180]
+const HARD_TYPES = ["tempo", "threshold", "vo2"]
 
-function DayTime({ day, plan }: Readonly<{ day: string; plan: PlanView }>) {
+/** Everything the athlete can change about one day; the rest is planned around it. */
+function DayOptions({
+  day,
+  plan,
+  workout,
+}: Readonly<{ day: string; plan: PlanView; workout: PlanWorkout | undefined }>) {
   const { t } = useI18n()
-  const qc = useQueryClient()
-  const date = localDate()
+  const save = usePlanUpdate<Omit<DayChange, "date">>("/training/plan/day")
   const change = plan.dayChanges[day]
   const weekday = (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7
-  const minutes = change?.minutes ?? plan.availability[weekday]
+  const minutes = change?.minutes ?? (offKind(plan, day) ? 0 : plan.availability[weekday])
   const easy = change?.easy ?? false
-  const save = useMutation({
-    mutationFn: (body: { minutes: number | null; easy: boolean }) =>
-      api.put<Overview>("/training/plan/day", { day, date, ...body }),
-    onSuccess: (o) => {
-      qc.setQueryData(overviewKey(date), o)
-      void qc.invalidateQueries({ queryKey: ["recap"] })
-    },
-  })
+  const pick = change?.pick
+  const planned = PICK_SPORTS.find((s) => s === workout?.sport)
+  const [sport, setSport] = useState(
+    pick?.sport ?? planned ?? (plan.sport === "run" ? "run" : "ride")
+  )
+  const choose = (type: WorkoutPick["type"]) =>
+    save.mutate({
+      day,
+      // Interval sessions need some time; on a rest day an hour is the starting point.
+      minutes: Math.max(minutes || 60, HARD_TYPES.includes(type) ? 45 : 20),
+      easy: false,
+      pick: { sport, type },
+    })
   return (
-    <section>
-      <h3 className="mb-2 text-sm font-semibold">{t.plan.changeDay}</h3>
-      <div className="flex flex-wrap gap-2">
-        {[0, ...TIMES].map((m) => (
+    <>
+      <section>
+        <h3 className="mb-2 text-sm font-semibold">{t.plan.changeDay}</h3>
+        <div className="flex flex-wrap gap-2">
+          {[0, ...TIMES].map((m) => (
+            <Button
+              key={m}
+              className={chip}
+              variant={minutes === m ? "default" : "secondary"}
+              aria-pressed={minutes === m}
+              disabled={save.isPending}
+              onClick={() =>
+                save.mutate({
+                  day,
+                  minutes: m,
+                  easy: m > 0 && easy,
+                  pick: m > 0 ? pick : undefined,
+                })
+              }
+            >
+              {m === 0 ? t.plan.noTraining : t.plan.minutes(m)}
+            </Button>
+          ))}
           <Button
-            key={m}
             className={chip}
-            variant={minutes === m ? "default" : "secondary"}
-            aria-pressed={minutes === m}
-            disabled={save.isPending}
-            onClick={() => save.mutate({ minutes: m, easy: m > 0 && easy })}
+            variant={easy ? "default" : "secondary"}
+            aria-pressed={easy}
+            disabled={save.isPending || minutes === 0}
+            onClick={() => save.mutate({ day, minutes, easy: !easy })}
           >
-            {m === 0 ? t.plan.noTraining : t.plan.minutes(m)}
+            {t.plan.easyOnly}
           </Button>
-        ))}
-      </div>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
+        </div>
+      </section>
+      <section data-testid="pick-workout">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold">{t.plan.pick.title}</h3>
+          <Segmented
+            aria-label={t.plan.setup.sport}
+            value={sport}
+            onChange={setSport}
+            options={PICK_SPORTS.map((s) => ({ value: s, label: t.plan.sport[s] }))}
+          />
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {PICK_TYPES.map((type) => {
+            const on = pick?.type === type && pick.sport === sport
+            return (
+              <Button
+                key={type}
+                className={chip}
+                variant={on ? "default" : "secondary"}
+                aria-pressed={on}
+                disabled={save.isPending}
+                onClick={() => choose(type)}
+              >
+                {t.plan.type[type]}
+              </Button>
+            )
+          })}
+        </div>
+        <p className="mt-2 text-xs text-muted-foreground">{t.plan.pick.hint}</p>
+      </section>
+      {change && (
         <Button
-          className={chip}
-          variant={easy ? "default" : "secondary"}
-          aria-pressed={easy}
-          disabled={save.isPending || minutes === 0}
-          onClick={() => save.mutate({ minutes, easy: !easy })}
+          size="sm"
+          variant="ghost"
+          disabled={save.isPending}
+          onClick={() => save.mutate({ day, minutes: null, easy: false })}
         >
-          {t.plan.easyOnly}
+          <RotateCcw /> {t.plan.reset}
         </Button>
-        {change && (
-          <Button
-            className={chip}
-            variant="ghost"
-            disabled={save.isPending}
-            onClick={() => save.mutate({ minutes: null, easy: false })}
-          >
-            {t.plan.reset}
-          </Button>
-        )}
-      </div>
-      {save.isError && <p className="mt-2 text-sm text-destructive">{t.plan.saveFailed}</p>}
-    </section>
+      )}
+      {save.isError && <p className="text-sm text-destructive">{t.plan.saveFailed}</p>}
+    </>
   )
 }

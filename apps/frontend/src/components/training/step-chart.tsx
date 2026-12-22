@@ -32,19 +32,26 @@ export function StepChart({
   steps,
   label,
   className,
-}: Readonly<{ steps: Step[]; label: string; className?: string }>) {
+  bar = "bg-primary",
+}: Readonly<{ steps: Step[]; label: string; className?: string; bar?: string }>) {
+  // One steady block has no profile to show: a slim bar instead of a big empty box.
+  const flat = steps.length === 1
   return (
     <div
       role="img"
       aria-label={label}
       data-testid="step-chart"
-      className={cn("flex h-16 items-end gap-[2px]", className)}
+      className={cn("flex h-16 items-end gap-[2px]", className, flat && "h-3")}
     >
       {withStart(expandSteps(steps)).map((s) => (
         <div
           key={s.start}
-          className="min-w-[2px] rounded-t-[4px] bg-primary"
-          style={{ flexGrow: s.minutes, height: HEIGHT[s.zone], opacity: OPACITY[s.zone] }}
+          className={cn("min-w-[2px] rounded-t-[4px]", bar, flat && "rounded-full")}
+          style={{
+            flexGrow: s.minutes,
+            height: flat ? "100%" : HEIGHT[s.zone],
+            opacity: OPACITY[s.zone],
+          }}
         />
       ))}
     </div>
