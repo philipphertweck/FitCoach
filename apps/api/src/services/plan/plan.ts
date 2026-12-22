@@ -110,6 +110,9 @@ export function engineInput(opts: {
     doneToday:
       (todays !== undefined && isDone(todays, sessions)) ||
       trainedToday.reduce((sum, s) => sum + loadOf(s), 0) >= 25,
+    trainedDates: sessions
+      .filter((s) => s.date >= shiftDate(today, -6) && s.seconds >= 600 && s.sport !== "other")
+      .map((s) => s.date),
     hardDates: [...hard].sort((a, b) => a.localeCompare(b)),
     runCap: runCapMinutes(sessions, today, thresholds),
     feedback: feedbackFactor(rated.map((w) => w.rating as number)),

@@ -46,7 +46,7 @@ export async function buildChatSystemPrompt(userId: string, db: DB): Promise<str
     "## Current Training Load",
     `- ATL: ${load.atl} | CTL: ${load.ctl} | TSB: ${load.tsb} ${formatFormLabel(load.tsb)}`,
     "",
-    ...formatPlanSection(overview.plan, today, 14),
+    ...formatPlanSection(overview.plan, today, 7),
     "## Recent Activities (last 14 days)",
   ]
 

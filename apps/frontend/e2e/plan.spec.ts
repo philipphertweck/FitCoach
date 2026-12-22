@@ -168,6 +168,25 @@ test.describe("Active plan", () => {
     await expect(dialog).toContainText("Adjusted to your change")
   })
 
+  test("shows seven days from today and re-plans a day off", async ({ authedPage: page }) => {
+    await mockGet(page, /\/training\/overview\?/, overview())
+    const moved = overview()
+    if (moved.plan) moved.plan.workouts[0].date = day(1)
+    await mockPut(page, "/training/plan/day", moved)
+    await page.goto("/plan")
+    const week = page.getByTestId("plan-week")
+    await expect(week.getByRole("button")).toHaveCount(7)
+    await expect(page.getByTestId(`day-${day(6)}`)).toBeVisible()
+    await page.getByTestId(`day-${day(0)}`).click()
+    const body = await jsonBody(page, "/training/plan/day", "PUT", () =>
+      page.getByRole("button", { name: "Can't train" }).click()
+    )
+    expect(body).toEqual({ day: day(0), date: day(0), minutes: 0, easy: false })
+    await page.keyboard.press("Escape")
+    await expect(page.getByTestId(`day-${day(0)}`)).toContainText("Rest day")
+    await expect(page.getByTestId(`day-${day(1)}`)).toContainText("Threshold")
+  })
+
   test("a finished workout can be rated", async ({ authedPage: page }) => {
     const done = overview({ status: "done" })
     await mockGet(page, /\/training\/overview\?/, done)

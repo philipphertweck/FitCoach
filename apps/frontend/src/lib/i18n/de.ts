@@ -191,7 +191,7 @@ export const de: Dict = {
     howWasIt: "Wie war es?",
     rating: { 1: "Zu leicht", 2: "Genau richtig", 3: "Zu hart" },
     changeDay: "Zeit an diesem Tag",
-    noTraining: "Keine",
+    noTraining: "Kann nicht",
     easyOnly: "Nur locker",
     reset: "Zurück zum Standard",
     saveFailed: "Speichern hat nicht geklappt. Bitte versuche es noch einmal.",
@@ -202,9 +202,11 @@ export const de: Dict = {
     cancel: "Abbrechen",
     course: "Planverlauf",
     courseHint: "Geplante Belastung pro Woche. Sie passt sich an dein echtes Training an.",
-    thisWeek: "Diese Woche",
+    nextDays: "Nächste 7 Tage",
+    nextDaysHint:
+      "Kannst du an einem Tag nicht? Tippe ihn an und wähle „Kann nicht“, dann werden die übrigen Tage neu geplant.",
     adaptive:
-      "Der Plan wird jeden Tag aus deinen Aktivitäten, deiner Erholung und deinen Bewertungen neu berechnet. Ausgelassene Einheiten werden nicht nachgeholt.",
+      "Es stehen immer nur die nächsten 7 Tage fest. Sie werden jeden Tag aus deinen Aktivitäten, deiner Erholung und deinen Bewertungen neu berechnet. Fällt eine Einheit aus, wird sie nicht einfach nachgeholt: Die restlichen Tage werden komplett neu geplant.",
     howItWorks: "So entsteht der Plan",
     rules: {
       intensity: "Meist locker, wenige harte Tage mit mindestens 48 Stunden Abstand.",

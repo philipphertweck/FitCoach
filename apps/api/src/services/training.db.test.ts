@@ -86,7 +86,8 @@ describe.skipIf(!url)("training with a real database", () => {
     await createPlan(db, userId, plan)
     const all = await Promise.all([overview(), overview(), overview()])
     const dates = all[0].plan?.workouts.map((w) => w.date) ?? []
-    expect(dates.length).toBeGreaterThan(8)
+    expect(dates.length).toBeGreaterThan(1)
+    expect(dates.every((d) => d < shiftDate(today, 7))).toBe(true)
     expect(new Set(dates).size).toBe(dates.length)
     for (const o of all) expect(o.plan?.workouts.map((w) => w.date)).toEqual(dates)
     const again = await overview()

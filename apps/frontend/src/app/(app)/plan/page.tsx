@@ -11,7 +11,7 @@ import { Card } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { api } from "@/lib/api"
 import { useI18n } from "@/lib/i18n/client"
-import { addDays, formatDay, mondayOf, useOverview } from "@/lib/training"
+import { addDays, mondayOf, useOverview } from "@/lib/training"
 import { localDate } from "@/lib/utils"
 import type { PlanView, TrainingSource } from "@fitcoach/shared"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
@@ -60,7 +60,11 @@ export default function PlanPage() {
 function Plan({ plan }: Readonly<{ plan: PlanView }>) {
   const { t, locale } = useI18n()
   const [day, setDay] = useState<string | null>(null)
-  const monday = mondayOf(localDate())
+  const today = localDate()
+  const week = plan.weeks.find((w) => w.start === mondayOf(today))
+  const minutes = plan.workouts
+    .filter((w) => w.date >= today && w.date < addDays(today, 7))
+    .reduce((sum, w) => sum + w.minutes, 0)
   return (
     <>
       <Card className="space-y-4 sm:p-5">
@@ -75,36 +79,20 @@ function Plan({ plan }: Readonly<{ plan: PlanView }>) {
           <PlanTimeline weeks={plan.weeks} t={t} locale={locale} />
         </div>
       </Card>
-      <div className="grid gap-3 lg:grid-cols-2">
-        {[0, 1, 2, 3].map((i) => {
-          const start = addDays(monday, 7 * i)
-          const week = plan.weeks.find((w) => w.start === start)
-          if (!week) return null
-          const planned = plan.workouts.filter(
-            (w) => w.date >= start && w.date < addDays(start, 7) && w.status !== "missed"
-          )
-          const minutes = planned.reduce((sum, w) => sum + w.minutes, 0)
-          const title =
-            i === 0
-              ? t.plan.thisWeek
-              : `${formatDay(start, locale, { day: "numeric", month: "short" })} – ${formatDay(addDays(start, 6), locale, { day: "numeric", month: "short" })}`
-          return (
-            <Card key={start} data-testid="plan-week">
-              <div className="flex items-baseline justify-between gap-3 pb-1">
-                <h2 className="font-semibold">{title}</h2>
-                <p className="text-right text-xs text-muted-foreground">
-                  {week.recovery ? t.plan.recoveryWeek : t.plan.phase[week.phase]} ·{" "}
-                  <span className="tabular-nums">
-                    {(minutes / 60).toLocaleString(locale, { maximumFractionDigits: 1 })}{" "}
-                    {t.analysis.hours}
-                  </span>
-                </p>
-              </div>
-              <WeekList start={start} workouts={plan.workouts} onOpen={setDay} />
-            </Card>
-          )
-        })}
-      </div>
+      <Card data-testid="plan-week">
+        <div className="flex items-baseline justify-between gap-3 pb-1">
+          <h2 className="font-semibold">{t.plan.nextDays}</h2>
+          <p className="text-right text-xs text-muted-foreground">
+            {week && `${week.recovery ? t.plan.recoveryWeek : t.plan.phase[week.phase]} · `}
+            <span className="tabular-nums">
+              {(minutes / 60).toLocaleString(locale, { maximumFractionDigits: 1 })}{" "}
+              {t.analysis.hours}
+            </span>
+          </p>
+        </div>
+        <WeekList start={today} workouts={plan.workouts} onOpen={setDay} />
+        <p className="pt-2 text-xs text-muted-foreground">{t.plan.nextDaysHint}</p>
+      </Card>
       <HowItWorks />
       <DayDialog day={day} plan={plan} onClose={() => setDay(null)} />
     </>

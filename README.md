@@ -40,7 +40,7 @@ FitCoach pulls your activities and recovery data from Garmin, computes training 
 
 ## Features
 
-- **Training plan** — for running, cycling, both, or triathlon. Pick an event (built-in race calendar, your own, an event link, or an .ics / .csv file) or a goal such as "build a base". The plan has base, build, peak and taper phases and is recalculated daily from your activities, recovery and ratings. Works without a Claude key
+- **Training plan** — for running, cycling, both, or triathlon. Pick an event (built-in race calendar, your own, an event link, or an .ics / .csv file) or a goal such as "build a base". The plan has base, build, peak and taper phases and always fixes only the next 7 days, recalculated daily from your activities, recovery and ratings. If you can't train on a day or miss a session, the rest of the week is re-planned. Works without a Claude key
 - **Explained workouts** — intervals with power, pace and heart-rate targets, the reason for each session and links to the research behind it
 - **Readiness** — HRV, resting heart rate, sleep and form combined into one answer: train as planned or go easy
 - **Daily recap** — a streamed "train or rest today?" recommendation on the Home screen; regenerated only when your data changes (new activity, profile edit)

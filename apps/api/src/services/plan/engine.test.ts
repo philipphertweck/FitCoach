@@ -1,7 +1,14 @@
 import type { PlanEvent, PlanSport } from "@fitcoach/shared"
 import { describe, expect, it } from "vitest"
 import { shiftDate } from "../athlete.js"
-import { type EngineInput, buildPlan, mondayOf, outline, taperDays, taperShare } from "./engine.js"
+import {
+  type EngineInput,
+  buildPlan as buildDays,
+  mondayOf,
+  outline,
+  taperDays,
+  taperShare,
+} from "./engine.js"
 import { HARD, totalMinutes } from "./workouts.js"
 
 const MONDAY = "2027-01-04"
@@ -25,12 +32,15 @@ const input = (over: Partial<EngineInput> = {}): EngineInput => ({
   readiness: "good",
   doneLoad: 0,
   doneToday: false,
+  trainedDates: [],
   hardDates: [],
   runCap: 90,
   feedback: 1,
   eventHours: 1.8,
   ...over,
 })
+/** Four weeks, so that the rules are checked beyond the visible week. */
+const buildPlan = (i: EngineInput) => buildDays(i, 28)
 const days = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000
 const minutes = (w: { minutes: number }[]) => w.reduce((s, x) => s + x.minutes, 0)
 
@@ -145,11 +155,72 @@ describe("buildPlan", () => {
       reason: "day_changed",
     })
   })
-  it("does not cram missed training into the rest of the week", () => {
-    const full = buildPlan(input({ fitness: 60 })).workouts
-    const late = buildPlan(input({ fitness: 60, today: "2027-01-07" })).workouts
-    for (const w of late.filter((x) => x.date < "2027-01-11"))
-      expect(w.minutes).toBeLessThanOrEqual((full.find((x) => x.date === w.date)?.minutes ?? 0) + 5)
+  it("fixes workouts for the next seven days only", () => {
+    const { workouts, weeks } = buildDays(input({ today: "2027-01-07" }))
+    expect(workouts.length).toBeGreaterThan(2)
+    expect(workouts.every((w) => w.date >= "2027-01-07" && w.date < "2027-01-14")).toBe(true)
+    expect(weeks).toHaveLength(8)
+  })
+
+  const open = { fitness: 16, availability: Array(7).fill(90) }
+  const thisWeek = (over: Partial<EngineInput>) =>
+    buildPlan(input({ ...open, ...over })).workouts.filter((w) => w.date < "2027-01-11")
+  const dates = (w: { date: string }[]) => w.map((x) => x.date)
+
+  it("keeps the week as planned while training goes to plan", () => {
+    const full = thisWeek({})
+    for (let i = 1; i < 7; i++) {
+      const today = shiftDate(MONDAY, i)
+      const trainedDates = dates(full).filter((d) => d < today)
+      expect(dates(thisWeek({ today, trainedDates }))).toEqual(
+        dates(full).filter((d) => d >= today)
+      )
+    }
+  })
+  it("plans the rest of the week anew after a missed day, without longer sessions", () => {
+    const full = thisWeek({})
+    const [first] = dates(full)
+    const after = thisWeek({ today: shiftDate(first, 1) })
+    expect(after).toHaveLength(full.length)
+    expect(dates(after)).not.toEqual(dates(full).slice(1))
+    expect(Math.max(...after.map((w) => w.minutes))).toBeLessThanOrEqual(
+      Math.max(...full.map((w) => w.minutes))
+    )
+  })
+  it("plans around a day without time", () => {
+    const full = thisWeek({})
+    const day = dates(full)[1]
+    const after = thisWeek({ dayChanges: { [day]: { minutes: 0, easy: false } } })
+    expect(dates(after)).not.toContain(day)
+    expect(after).toHaveLength(full.length)
+  })
+  it("composes the remaining days from what was really trained", () => {
+    const at = { today: "2027-01-07", fitness: 60 }
+    const types = (over: Partial<EngineInput>) => thisWeek({ ...at, ...over }).map((w) => w.type)
+    const hard = (t: string[]) => t.filter((x) => x === "tempo").length
+    expect(hard(types({}))).toBe(1)
+    const trained = { trainedDates: ["2027-01-05"], hardDates: ["2027-01-05"] }
+    expect(hard(types(trained))).toBe(0)
+  })
+  it("never plans more than six days in a row, also across weeks", () => {
+    for (const fitness of [16, 40, 90])
+      for (let i = 0; i < 7; i++) {
+        const today = shiftDate(MONDAY, i)
+        const planned = new Set(dates(buildPlan(input({ ...open, fitness, today })).workouts))
+        for (const d of planned)
+          expect(
+            Array.from({ length: 7 }, (_, n) => shiftDate(d, n)).every((x) => planned.has(x))
+          ).toBe(false)
+      }
+    const trainedDates = [0, 1, 2, 3, 4, 5].map((n) => shiftDate(MONDAY, n))
+    const next = buildPlan(input({ ...open, fitness: 90, today: "2027-01-10", trainedDates }))
+    expect(dates(next.workouts)).not.toContain("2027-01-10")
+  })
+  it("does not cram a missed week into its last days", () => {
+    const full = thisWeek({})
+    const late = thisWeek({ today: "2027-01-08" })
+    expect(late.length).toBeLessThan(full.length)
+    expect(minutes(late)).toBeLessThan(minutes(full))
   })
   it("shortens the rest of the week after doing more than planned", () => {
     const at = { fitness: 60, today: "2027-01-07" }

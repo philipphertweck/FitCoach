@@ -32,6 +32,8 @@ export type EngineInput = {
   doneLoad: number
   /** True once today's training is done: today is no longer planned. */
   doneToday: boolean
+  /** Days with training this week and in the last 6 days. */
+  trainedDates: string[]
   /** Days with hard training, last 7 days. */
   hardDates: string[]
   /** Longest single run allowed now, minutes. */
@@ -52,7 +54,8 @@ export type DraftWorkout = {
   steps: Step[]
 }
 
-export const BUILD_DAYS = 28
+/** Workouts are fixed for one week at a time; later weeks only have a load outlook. */
+export const WINDOW_DAYS = 7
 const OPEN_WEEKS = 8
 // Two years plus margin (see CreatePlanSchema): a stored date must never cause an endless loop.
 const MAX_WEEKS = 120
@@ -333,7 +336,43 @@ function sessionKind(
   return { sport, type: type === "race_pace" && !input.event ? "threshold" : type }
 }
 
-function planWeek(c: WeekContext): { workouts: DraftWorkout[]; hard: string[] } {
+/**
+ * Training days of the running week, chosen anew every day from what was really trained and which days
+ * are left. Only as many as fit: a missed day must not fill every remaining one.
+ */
+function pickOpenDays(input: EngineInput, days: Day[], count: number, open: Day[]): Day[] {
+  const trained = days
+    .filter((d) => input.trainedDates.includes(d.date) && !open.includes(d))
+    .map((d) => ({ ...d, forced: true }))
+  const share = Math.ceil((count * open.length) / Math.max(1, days.length))
+  // Six or more free days in a row up to Sunday: keep one of them for rest.
+  const unbroken = open.length > 5 && dayIndex(open[0].date) === 7 - open.length
+  const room = unbroken ? open.length - 1 : open.length
+  const total = Math.min(count, trained.length + Math.min(share, room))
+  const candidates = [...trained, ...open]
+  return pickDays(candidates, Math.max(total, candidates.filter((d) => d.forced).length))
+}
+
+/** Easy-session length this week had on its first day: re-planning must not make sessions longer. */
+const originalLength = (c: WeekContext) =>
+  planWeek({
+    ...c,
+    input: {
+      ...c.input,
+      today: c.outline.start,
+      readiness: "good",
+      doneLoad: 0,
+      doneToday: false,
+      trainedDates: [],
+      hardDates: c.input.hardDates.filter((d) => d < c.outline.start),
+    },
+  }).easyMinutes
+
+function planWeek(c: WeekContext): {
+  workouts: DraftWorkout[]
+  hard: string[]
+  easyMinutes: number
+} {
   const { input, outline: w } = c
   const { event, today } = input
   const current = c.ahead === 0
@@ -341,12 +380,15 @@ function planWeek(c: WeekContext): { workouts: DraftWorkout[]; hard: string[] } 
   const days = trainingDays(input, w.start)
   // Frequency follows the full week, not the reduced one: tapering cuts minutes, not sessions.
   const count = Math.min(maxSessions(input, w), Math.max(2, Math.ceil(c.fullTarget / 40)))
-  const chosen = pickDays(days, Math.max(count, days.filter((d) => d.forced).length))
+  const open = (d: Pick<Day, "date">) =>
+    !current || d.date > today || (d.date === today && !input.doneToday)
+  const chosen =
+    current && !eventInWeek
+      ? pickOpenDays(input, days, count, days.filter(open))
+      : pickDays(days, Math.max(count, days.filter((d) => d.forced).length))
 
   const longDay = eventInWeek ? undefined : pickLongDay(input, w, chosen)
 
-  const open = (d: Pick<Day, "date">) =>
-    !current || d.date > today || (d.date === today && !input.doneToday)
   const hardDone = current ? input.hardDates.filter((d) => d >= w.start) : []
   const quota = hardQuota(input, w, chosen.length, eventInWeek !== null) - hardDone.length
   const hardDays = pickHard(
@@ -439,6 +481,7 @@ function planWeek(c: WeekContext): { workouts: DraftWorkout[]; hard: string[] } 
   // Did more than planned: shorten the rest. Missed something: never cram it into the remaining days.
   if (current && input.doneLoad > 0)
     x = Math.min(x, solve(remaining, Math.max(0, c.target - input.doneLoad)))
+  if (current && today > w.start) x = Math.min(x, originalLength(c))
   const workouts = remaining.map((s) => draft(s, x))
 
   if (eventInWeek && open(eventInWeek)) {
@@ -461,14 +504,40 @@ function planWeek(c: WeekContext): { workouts: DraftWorkout[]; hard: string[] } 
       steps,
     })
   }
-  return { workouts, hard: workouts.filter((x) => HARD.has(x.type)).map((x) => x.date) }
+  return {
+    workouts,
+    hard: workouts.filter((x) => HARD.has(x.type)).map((x) => x.date),
+    easyMinutes: x,
+  }
+}
+
+const MAX_STREAK = 6
+
+/** At most six training days in a row, also across Sunday: the last easy session makes way for rest. */
+function withRestDays(input: EngineInput, workouts: DraftWorkout[]): DraftWorkout[] {
+  const kept: DraftWorkout[] = []
+  const busy = new Set(input.trainedDates)
+  for (const w of workouts) {
+    kept.push(w)
+    busy.add(w.date)
+    const run = Array.from({ length: MAX_STREAK + 1 }, (_, i) => shiftDate(w.date, -i))
+    if (!run.every((d) => busy.has(d))) continue
+    const at = kept.findLastIndex(
+      (k) => run.includes(k.date) && k.type === "endurance" && !input.dayChanges[k.date]
+    )
+    if (at >= 0) busy.delete(kept.splice(at, 1)[0].date)
+  }
+  return kept
 }
 
 /**
  * Plans everything from today on. Pure and deterministic: the same training, recovery and
  * availability always give the same plan, and any change re-plans the rest.
  */
-export function buildPlan(input: EngineInput): { workouts: DraftWorkout[]; weeks: PlanWeek[] } {
+export function buildPlan(
+  input: EngineInput,
+  days = WINDOW_DAYS
+): { workouts: DraftWorkout[]; weeks: PlanWeek[] } {
   const thisMonday = mondayOf(input.today)
   const until = shiftDate(thisMonday, 7 * (OPEN_WEEKS - 1))
   const all = outline(input, until)
@@ -498,6 +567,6 @@ export function buildPlan(input: EngineInput): { workouts: DraftWorkout[]; weeks
     reference = Math.max(reference * 0.98, fitness)
     hardBefore = [...hardBefore, ...week.hard].slice(-7)
   }
-  const end = shiftDate(input.today, BUILD_DAYS)
-  return { workouts: workouts.filter((x) => x.date < end), weeks }
+  const end = shiftDate(input.today, days)
+  return { workouts: withRestDays(input, workouts).filter((x) => x.date < end), weeks }
 }

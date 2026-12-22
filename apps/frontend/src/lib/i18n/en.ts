@@ -189,7 +189,7 @@ export const en = {
     howWasIt: "How was it?",
     rating: { 1: "Too easy", 2: "Just right", 3: "Too hard" },
     changeDay: "Time on this day",
-    noTraining: "None",
+    noTraining: "Can't train",
     easyOnly: "Easy only",
     reset: "Back to default",
     saveFailed: "Couldn't save. Please try again.",
@@ -200,9 +200,11 @@ export const en = {
     cancel: "Cancel",
     course: "Plan overview",
     courseHint: "Planned load per week. It adapts to what you actually do.",
-    thisWeek: "This week",
+    nextDays: "Next 7 days",
+    nextDaysHint:
+      "Can't train on a day? Tap it and choose “Can't train”; the other days are planned anew.",
     adaptive:
-      "The plan is recalculated every day from your activities, recovery and ratings. Missed sessions are not crammed in later.",
+      "Only the next 7 days are fixed. They are recalculated every day from your activities, recovery and ratings. A missed session is not simply made up for: the remaining days are planned from scratch.",
     howItWorks: "How the plan is made",
     rules: {
       intensity: "Mostly easy, few hard days with at least 48 hours between them.",
