@@ -297,6 +297,18 @@ function trainingDays(input: EngineInput, start: string): Day[] {
   )
 }
 
+function maxSessions(input: EngineInput, w: Outline): number {
+  if (w.phase === "recovery") return 3
+  return input.goal === "comeback" ? 5 : 6
+}
+
+/** The last of the days with the most time; none in short or recovery weeks. */
+function pickLongDay(input: EngineInput, w: Outline, chosen: Day[]): string | undefined {
+  const longest = Math.max(0, ...chosen.map((d) => d.cap))
+  if (chosen.length < 3 || longest < 60 || w.phase === "recovery") return undefined
+  return chosen.findLast((d) => d.cap === longest && !input.dayChanges[d.date]?.easy)?.date
+}
+
 /** Sport and type of one session before day changes and readiness are applied. */
 function sessionKind(
   input: EngineInput,
@@ -328,16 +340,10 @@ function planWeek(c: WeekContext): { workouts: DraftWorkout[]; hard: string[] } 
   const eventInWeek = event && mondayOf(event.date) === w.start ? event : null
   const days = trainingDays(input, w.start)
   // Frequency follows the full week, not the reduced one: tapering cuts minutes, not sessions.
-  let most = input.goal === "comeback" ? 5 : 6
-  if (w.phase === "recovery") most = 3
-  const count = Math.min(most, Math.max(2, Math.ceil(c.fullTarget / 40)))
+  const count = Math.min(maxSessions(input, w), Math.max(2, Math.ceil(c.fullTarget / 40)))
   const chosen = pickDays(days, Math.max(count, days.filter((d) => d.forced).length))
 
-  const longest = Math.max(0, ...chosen.map((d) => d.cap))
-  const longDay =
-    chosen.length >= 3 && longest >= 60 && !eventInWeek && w.phase !== "recovery"
-      ? chosen.findLast((d) => d.cap === longest && !input.dayChanges[d.date]?.easy)?.date
-      : undefined
+  const longDay = eventInWeek ? undefined : pickLongDay(input, w, chosen)
 
   const open = (d: Pick<Day, "date">) =>
     !current || d.date > today || (d.date === today && !input.doneToday)
