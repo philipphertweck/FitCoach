@@ -136,6 +136,7 @@ function Body({ day, plan }: Readonly<{ day: string; plan: PlanView }>) {
   const today = localDate()
   const off = offKind(plan, day)
   const free = off ? t.plan.timeOff[off] : t.plan.restDay
+  const freeHint = t.plan[off ? "offHint" : "restHint"]
   return (
     <div className="space-y-4">
       <div className="pr-8">
@@ -152,7 +153,7 @@ function Body({ day, plan }: Readonly<{ day: string; plan: PlanView }>) {
               {workout.load}
             </span>
           ) : (
-            t.plan[off ? "offHint" : "restHint"]
+            freeHint
           )}
         </p>
       </div>
@@ -233,7 +234,7 @@ function Rating({ workout }: Readonly<{ workout: PlanWorkout }>) {
 }
 
 const TIMES = [30, 45, 60, 90, 120, 180]
-const HARD_TYPES = ["tempo", "threshold", "vo2"]
+const HARD_TYPES = new Set<string>(["tempo", "threshold", "vo2"])
 
 /** Everything the athlete can change about one day; the rest is planned around it. */
 function DayOptions({
@@ -256,7 +257,7 @@ function DayOptions({
     save.mutate({
       day,
       // Interval sessions need some time; on a rest day an hour is the starting point.
-      minutes: Math.max(minutes || 60, HARD_TYPES.includes(type) ? 45 : 20),
+      minutes: Math.max(minutes || 60, HARD_TYPES.has(type) ? 45 : 20),
       easy: false,
       pick: { sport, type },
     })

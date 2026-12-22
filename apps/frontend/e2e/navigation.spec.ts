@@ -1,7 +1,7 @@
 import { MOCK_ACTIVITY, expect, mockGet, test } from "./fixtures"
 
 test.describe("Navigation", () => {
-  test("laptop: sidebar on the left with all six links", async ({ authedPage }) => {
+  test("laptop: glass capsule at top with all six links", async ({ authedPage }) => {
     await authedPage.setViewportSize({ width: 1280, height: 800 })
     await authedPage.goto("/")
     const nav = authedPage.getByRole("navigation", { name: "Main" })
@@ -9,17 +9,19 @@ test.describe("Navigation", () => {
       await expect(nav.getByRole("link", { name })).toBeVisible()
     }
     const box = await nav.boundingBox()
-    expect(box).toMatchObject({ x: 0, y: 0, height: 800 })
-    const main = await authedPage.locator("main").boundingBox()
-    expect(main?.x).toBe(box?.width)
+    expect((box?.y ?? 9999) + (box?.height ?? 0)).toBeLessThan(100)
+    // The page scrolls below the glass, so the navigation must stay in place and see-through.
+    await expect(nav).toHaveCSS("position", "fixed")
+    await expect(nav).toHaveCSS("backdrop-filter", /blur/)
   })
 
-  test("tablet: icon rail whose links keep their names", async ({ authedPage }) => {
-    await authedPage.setViewportSize({ width: 820, height: 1100 })
+  test("tablet: the capsule fits and leads to the settings", async ({ authedPage }) => {
+    await authedPage.setViewportSize({ width: 768, height: 1000 })
     await authedPage.goto("/")
     const nav = authedPage.getByRole("navigation", { name: "Main" })
-    expect((await nav.boundingBox())?.width).toBeLessThan(100)
-    await nav.getByRole("link", { name: "Settings" }).press("Enter")
+    const box = await nav.boundingBox()
+    expect(box && box.x >= 0 && box.x + box.width <= 768).toBe(true)
+    await nav.getByRole("link", { name: "Settings" }).click()
     await expect(authedPage).toHaveURL(/\/settings$/)
   })
 

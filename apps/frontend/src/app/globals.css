@@ -153,19 +153,6 @@
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 1px rgba(0, 0, 0, 0.3), 0 8px
       24px rgba(0, 0, 0, 0.5);
   }
-  /* From tablet size on the navigation is a plain sidebar. */
-  @media (min-width: 768px) {
-    nav.glass,
-    .dark nav.glass {
-      background: hsl(var(--card));
-      backdrop-filter: none;
-      -webkit-backdrop-filter: none;
-      border: 0;
-      border-right: 1px solid hsl(var(--border));
-      border-radius: 0;
-      box-shadow: none;
-    }
-  }
   /* biome-ignore lint/correctness/noUnknownMediaFeatureName: valid CSS MQ L5, not yet in Biome's list */
   @media (prefers-reduced-transparency: reduce) {
     .glass,
