@@ -48,18 +48,6 @@
     "source": "amble"
   },
   {
-    "name": "Gran Fondo Strade Bianche",
-    "sport": "ride",
-    "date": "2027-03-07",
-    "location": "Siena",
-    "country": "IT",
-    "distanceKm": 137.7,
-    "elevationM": 2000,
-    "url": null,
-    "confirmed": false,
-    "source": "curated"
-  },
-  {
     "name": "Tokyo Marathon",
     "sport": "run",
     "date": "2027-03-07",
@@ -70,6 +58,62 @@
     "url": "https://www.marathon.tokyo/en/",
     "confirmed": false,
     "source": "amble"
+  },
+  {
+    "name": "Gran Fondo Strade Bianche",
+    "sport": "ride",
+    "date": "2027-03-07",
+    "location": "Siena",
+    "country": "IT",
+    "distanceKm": null,
+    "elevationM": null,
+    "url": "https://gfstradebianche.it/en/",
+    "confirmed": true,
+    "source": "curated",
+    "options": [
+      {
+        "distanceKm": 137.7,
+        "elevationM": 2000
+      },
+      {
+        "distanceKm": 87,
+        "elevationM": 1350
+      }
+    ]
+  },
+  {
+    "name": "In Flanders Fields Cyclo (Gent–Wevelgem)",
+    "sport": "ride",
+    "date": "2027-03-27",
+    "location": "Wevelgem",
+    "country": "BE",
+    "distanceKm": null,
+    "elevationM": null,
+    "url": "https://www.inflandersfieldsmiddelkerkewevelgem.be/nl",
+    "confirmed": false,
+    "source": "curated",
+    "options": [
+      {
+        "distanceKm": 225,
+        "elevationM": null
+      },
+      {
+        "distanceKm": 150,
+        "elevationM": null
+      },
+      {
+        "distanceKm": 125,
+        "elevationM": null
+      },
+      {
+        "distanceKm": 95,
+        "elevationM": null
+      },
+      {
+        "distanceKm": 70,
+        "elevationM": null
+      }
+    ]
   },
   {
     "name": "Hallarydsloppet",
@@ -96,18 +140,6 @@
     "source": "amble"
   },
   {
-    "name": "We Ride Flanders",
-    "sport": "ride",
-    "date": "2027-04-03",
-    "location": "Oudenaarde",
-    "country": "BE",
-    "distanceKm": 240,
-    "elevationM": null,
-    "url": "https://www.werideflanders.com/",
-    "confirmed": false,
-    "source": "curated"
-  },
-  {
     "name": "adidas Premiärmilen",
     "sport": "run",
     "date": "2027-04-03",
@@ -120,6 +152,36 @@
     "source": "amble"
   },
   {
+    "name": "We Ride Flanders",
+    "sport": "ride",
+    "date": "2027-04-03",
+    "location": "Oudenaarde",
+    "country": "BE",
+    "distanceKm": null,
+    "elevationM": null,
+    "url": "https://werideflanders.com/en",
+    "confirmed": true,
+    "source": "curated",
+    "options": [
+      {
+        "distanceKm": 240,
+        "elevationM": 2100
+      },
+      {
+        "distanceKm": 160,
+        "elevationM": 1800
+      },
+      {
+        "distanceKm": 130,
+        "elevationM": 1500
+      },
+      {
+        "distanceKm": 80,
+        "elevationM": 1025
+      }
+    ]
+  },
+  {
     "name": "Paris Marathon",
     "sport": "run",
     "date": "2027-04-04",
@@ -130,6 +192,32 @@
     "url": null,
     "confirmed": false,
     "source": "curated"
+  },
+  {
+    "name": "Paris–Roubaix Challenge",
+    "sport": "ride",
+    "date": "2027-04-10",
+    "location": "Roubaix",
+    "country": "FR",
+    "distanceKm": null,
+    "elevationM": null,
+    "url": "https://www.parisroubaixchallenge.com/en",
+    "confirmed": true,
+    "source": "curated",
+    "options": [
+      {
+        "distanceKm": 170,
+        "elevationM": null
+      },
+      {
+        "distanceKm": 145,
+        "elevationM": null
+      },
+      {
+        "distanceKm": 70,
+        "elevationM": null
+      }
+    ]
   },
   {
     "name": "Hannover Marathon",
@@ -163,9 +251,35 @@
     "country": "NL",
     "distanceKm": null,
     "elevationM": null,
-    "url": "https://www.amstel.nl/amstelgoldrace/",
-    "confirmed": false,
-    "source": "curated"
+    "url": "https://www.amstel.nl/amstelgoldrace/toerversie",
+    "confirmed": true,
+    "source": "curated",
+    "options": [
+      {
+        "distanceKm": 240,
+        "elevationM": 2960
+      },
+      {
+        "distanceKm": 200,
+        "elevationM": 2200
+      },
+      {
+        "distanceKm": 150,
+        "elevationM": 2050
+      },
+      {
+        "distanceKm": 125,
+        "elevationM": 1250
+      },
+      {
+        "distanceKm": 100,
+        "elevationM": 1000
+      },
+      {
+        "distanceKm": 65,
+        "elevationM": 780
+      }
+    ]
   },
   {
     "name": "Düsseldorf Marathon",
@@ -252,6 +366,58 @@
     "source": "amble"
   },
   {
+    "name": "Liège–Bastogne–Liège Challenge (LBL)",
+    "sport": "ride",
+    "date": "2027-04-24",
+    "location": "Banneux",
+    "country": "BE",
+    "distanceKm": null,
+    "elevationM": null,
+    "url": "https://lblchallenge.be/en/",
+    "confirmed": true,
+    "source": "curated",
+    "options": [
+      {
+        "distanceKm": 250,
+        "elevationM": 4000
+      },
+      {
+        "distanceKm": 163,
+        "elevationM": 2600
+      },
+      {
+        "distanceKm": 80,
+        "elevationM": 1500
+      }
+    ]
+  },
+  {
+    "name": "Mallorca 312",
+    "sport": "ride",
+    "date": "2027-04-24",
+    "location": "Playa de Muro",
+    "country": "ES",
+    "distanceKm": null,
+    "elevationM": null,
+    "url": "https://www.mallorca312.com/en/",
+    "confirmed": true,
+    "source": "curated",
+    "options": [
+      {
+        "distanceKm": 312,
+        "elevationM": null
+      },
+      {
+        "distanceKm": 226,
+        "elevationM": null
+      },
+      {
+        "distanceKm": 167,
+        "elevationM": null
+      }
+    ]
+  },
+  {
     "name": "Bålsta Stadslopp",
     "sport": "run",
     "date": "2027-04-25",
@@ -298,18 +464,6 @@
     "url": "https://www.londonmarathonevents.co.uk/london-marathon",
     "confirmed": true,
     "source": "amble"
-  },
-  {
-    "name": "Eschborn–Frankfurt Velotour",
-    "sport": "ride",
-    "date": "2027-05-01",
-    "location": "Eschborn",
-    "country": "DE",
-    "distanceKm": null,
-    "elevationM": null,
-    "url": "https://www.eschborn-frankfurt.de/",
-    "confirmed": false,
-    "source": "curated"
   },
   {
     "name": "Grue Halvmaraton",
@@ -360,6 +514,32 @@
     "source": "amble"
   },
   {
+    "name": "Eschborn–Frankfurt Velotour",
+    "sport": "ride",
+    "date": "2027-05-01",
+    "location": "Eschborn",
+    "country": "DE",
+    "distanceKm": null,
+    "elevationM": null,
+    "url": "https://www.eschborn-frankfurt.de/",
+    "confirmed": true,
+    "source": "curated",
+    "options": [
+      {
+        "distanceKm": 103,
+        "elevationM": null
+      },
+      {
+        "distanceKm": 92,
+        "elevationM": null
+      },
+      {
+        "distanceKm": 40,
+        "elevationM": null
+      }
+    ]
+  },
+  {
     "name": "Gotaleden Stafett & Ultra",
     "sport": "run",
     "date": "2027-05-08",
@@ -406,6 +586,18 @@
     "url": "https://copenhagenmarathon.dk/en/",
     "confirmed": false,
     "source": "amble"
+  },
+  {
+    "name": "Fred Whitton Challenge",
+    "sport": "ride",
+    "date": "2027-05-09",
+    "location": "Grasmere",
+    "country": "GB",
+    "distanceKm": 180,
+    "elevationM": 3500,
+    "url": "https://www.fredwhittonchallenge.co.uk/",
+    "confirmed": true,
+    "source": "curated"
   },
   {
     "name": "Blodomloppet Uddevalla",
@@ -636,18 +828,6 @@
     "source": "amble"
   },
   {
-    "name": "Nove Colli",
-    "sport": "ride",
-    "date": "2027-05-23",
-    "location": "Cesenatico",
-    "country": "IT",
-    "distanceKm": 200,
-    "elevationM": 3814,
-    "url": "https://www.novecolli.it/",
-    "confirmed": true,
-    "source": "curated"
-  },
-  {
     "name": "Stadionloppet",
     "sport": "run",
     "date": "2027-05-23",
@@ -658,6 +838,50 @@
     "url": "http://www.stadionloppet.se",
     "confirmed": true,
     "source": "amble"
+  },
+  {
+    "name": "Nove Colli",
+    "sport": "ride",
+    "date": "2027-05-23",
+    "location": "Cesenatico",
+    "country": "IT",
+    "distanceKm": null,
+    "elevationM": null,
+    "url": "https://www.novecolli.it/en/",
+    "confirmed": true,
+    "source": "curated",
+    "options": [
+      {
+        "distanceKm": 199,
+        "elevationM": 3814
+      },
+      {
+        "distanceKm": 137,
+        "elevationM": 1872
+      }
+    ]
+  },
+  {
+    "name": "Rund um Köln (Velodom)",
+    "sport": "ride",
+    "date": "2027-05-23",
+    "location": "Köln",
+    "country": "DE",
+    "distanceKm": null,
+    "elevationM": null,
+    "url": "https://www.rundumkoeln.de/",
+    "confirmed": true,
+    "source": "curated",
+    "options": [
+      {
+        "distanceKm": 121,
+        "elevationM": 1170
+      },
+      {
+        "distanceKm": 65.8,
+        "elevationM": 490
+      }
+    ]
   },
   {
     "name": "Blodomloppet Umeå",
@@ -754,6 +978,18 @@
     "url": "https://varruset.se/karlstad/",
     "confirmed": false,
     "source": "amble"
+  },
+  {
+    "name": "Mecklenburger Seen Runde",
+    "sport": "ride",
+    "date": "2027-05-28",
+    "location": "Neubrandenburg",
+    "country": "DE",
+    "distanceKm": 300,
+    "elevationM": null,
+    "url": "https://www.mecklenburger-seen-runde.de/de",
+    "confirmed": true,
+    "source": "curated"
   },
   {
     "name": "Blue Mountain TrailRun",
@@ -922,6 +1158,44 @@
     "url": "https://www.ironman.com/races/im-hamburg",
     "confirmed": true,
     "source": "amble"
+  },
+  {
+    "name": "La Stelvio Santini",
+    "sport": "ride",
+    "date": "2027-06-06",
+    "location": "Bormio",
+    "country": "IT",
+    "distanceKm": null,
+    "elevationM": null,
+    "url": null,
+    "confirmed": false,
+    "source": "curated",
+    "options": [
+      {
+        "distanceKm": 130,
+        "elevationM": 4270
+      },
+      {
+        "distanceKm": 108,
+        "elevationM": 3050
+      },
+      {
+        "distanceKm": 64,
+        "elevationM": 2280
+      }
+    ]
+  },
+  {
+    "name": "Milano–Sanremo Amatori",
+    "sport": "ride",
+    "date": "2027-06-06",
+    "location": "Milano",
+    "country": "IT",
+    "distanceKm": 296,
+    "elevationM": null,
+    "url": "https://www.milano-sanremo.org/",
+    "confirmed": true,
+    "source": "curated"
   },
   {
     "name": "Blodomloppet Göteborg",
@@ -1104,6 +1378,28 @@
     "source": "amble"
   },
   {
+    "name": "Quebrantahuesos",
+    "sport": "ride",
+    "date": "2027-06-19",
+    "location": "Sabiñánigo",
+    "country": "ES",
+    "distanceKm": null,
+    "elevationM": null,
+    "url": "https://www.quebrantahuesos.com/",
+    "confirmed": true,
+    "source": "curated",
+    "options": [
+      {
+        "distanceKm": 200,
+        "elevationM": 3500
+      },
+      {
+        "distanceKm": 85,
+        "elevationM": 1350
+      }
+    ]
+  },
+  {
     "name": "IRONMAN 70.3 Westfriesland",
     "sport": "triathlon",
     "date": "2027-06-20",
@@ -1162,6 +1458,28 @@
     "url": null,
     "confirmed": false,
     "source": "curated"
+  },
+  {
+    "name": "Dreiländergiro",
+    "sport": "ride",
+    "date": "2027-06-27",
+    "location": "Nauders",
+    "country": "AT",
+    "distanceKm": null,
+    "elevationM": null,
+    "url": "https://www.dreilaendergiro.at/de",
+    "confirmed": true,
+    "source": "curated",
+    "options": [
+      {
+        "distanceKm": 168,
+        "elevationM": 3600
+      },
+      {
+        "distanceKm": 120,
+        "elevationM": 3000
+      }
+    ]
   },
   {
     "name": "IRONMAN 70.3 Les Sables d'Olonne",
@@ -1265,11 +1583,25 @@
     "date": "2027-07-04",
     "location": "Alta Badia",
     "country": "IT",
-    "distanceKm": 138,
-    "elevationM": 4230,
-    "url": "https://www.maratona.it/",
+    "distanceKm": null,
+    "elevationM": null,
+    "url": "https://www.maratona.it/en",
     "confirmed": true,
-    "source": "curated"
+    "source": "curated",
+    "options": [
+      {
+        "distanceKm": 138,
+        "elevationM": 4230
+      },
+      {
+        "distanceKm": 106,
+        "elevationM": null
+      },
+      {
+        "distanceKm": 55,
+        "elevationM": null
+      }
+    ]
   },
   {
     "name": "Musköloppet",
@@ -1282,6 +1614,25 @@
     "url": "https://www.muskoloppet.se/",
     "confirmed": true,
     "source": "amble"
+  },
+  {
+    "name": "Race24 Kelheim",
+    "sport": "ride",
+    "date": "2027-07-10",
+    "location": "Kelheim",
+    "country": "DE",
+    "distanceKm": null,
+    "elevationM": null,
+    "url": "https://www.race-24.de/",
+    "confirmed": true,
+    "source": "curated",
+    "options": [
+      {
+        "distanceKm": null,
+        "elevationM": null,
+        "durationHours": 24
+      }
+    ]
   },
   {
     "name": "IRONMAN 70.3 Jonkoping",
@@ -1344,6 +1695,18 @@
     "source": "amble"
   },
   {
+    "name": "L'Étape du Tour de France",
+    "sport": "ride",
+    "date": "2027-07-11",
+    "location": "Cluses",
+    "country": "FR",
+    "distanceKm": 154,
+    "elevationM": 4850,
+    "url": "https://www.letapedutourdefrance.com/fr/la-course/parcours",
+    "confirmed": true,
+    "source": "curated"
+  },
+  {
     "name": "Kraftprovet",
     "sport": "run",
     "date": "2027-07-16",
@@ -1368,6 +1731,25 @@
     "source": "amble"
   },
   {
+    "name": "24h Bilster Berg",
+    "sport": "ride",
+    "date": "2027-07-17",
+    "location": "Bad Driburg",
+    "country": "DE",
+    "distanceKm": null,
+    "elevationM": null,
+    "url": "https://bilsterberg24h.de/event",
+    "confirmed": true,
+    "source": "curated",
+    "options": [
+      {
+        "distanceKm": null,
+        "elevationM": null,
+        "durationHours": 24
+      }
+    ]
+  },
+  {
     "name": "Fjällturen",
     "sport": "ride",
     "date": "2027-07-21",
@@ -1378,6 +1760,67 @@
     "url": "https://fjallturen.se/",
     "confirmed": true,
     "source": "amble"
+  },
+  {
+    "name": "Rad am Ring",
+    "sport": "ride",
+    "date": "2027-07-24",
+    "location": "Nürburgring",
+    "country": "DE",
+    "distanceKm": null,
+    "elevationM": null,
+    "url": "https://www.radamring.de/",
+    "confirmed": true,
+    "source": "curated",
+    "options": [
+      {
+        "distanceKm": null,
+        "elevationM": null,
+        "durationHours": 24
+      },
+      {
+        "distanceKm": 150,
+        "elevationM": 3360
+      },
+      {
+        "distanceKm": 75,
+        "elevationM": 1680
+      }
+    ]
+  },
+  {
+    "name": "Arber-Radmarathon",
+    "sport": "ride",
+    "date": "2027-07-25",
+    "location": "Regensburg",
+    "country": "DE",
+    "distanceKm": null,
+    "elevationM": null,
+    "url": "https://www.arberradmarathon.de/",
+    "confirmed": true,
+    "source": "curated",
+    "options": [
+      {
+        "distanceKm": 250,
+        "elevationM": 3750
+      },
+      {
+        "distanceKm": 170,
+        "elevationM": 2400
+      },
+      {
+        "distanceKm": 125,
+        "elevationM": 1400
+      },
+      {
+        "distanceKm": 100,
+        "elevationM": 900
+      },
+      {
+        "distanceKm": 56,
+        "elevationM": 130
+      }
+    ]
   },
   {
     "name": "Falkenbergs Stadslopp",
@@ -1438,6 +1881,18 @@
     "url": "https://mittlopp.se/anm/sthlm2027",
     "confirmed": true,
     "source": "amble"
+  },
+  {
+    "name": "Race Around Austria Challenge",
+    "sport": "ride",
+    "date": "2027-08-11",
+    "location": "St. Georgen im Attergau",
+    "country": "AT",
+    "distanceKm": 560,
+    "elevationM": 6500,
+    "url": "https://www.racearoundaustria.at/",
+    "confirmed": false,
+    "source": "curated"
   },
   {
     "name": "Cykelvasan 30",
@@ -1534,6 +1989,28 @@
     "url": "https://www.ironman.com/races/im-leeds",
     "confirmed": true,
     "source": "amble"
+  },
+  {
+    "name": "ADAC Cyclassics Hamburg",
+    "sport": "ride",
+    "date": "2027-08-15",
+    "location": "Hamburg",
+    "country": "DE",
+    "distanceKm": null,
+    "elevationM": null,
+    "url": "https://www.cyclassics-hamburg.de/",
+    "confirmed": true,
+    "source": "curated",
+    "options": [
+      {
+        "distanceKm": 110,
+        "elevationM": null
+      },
+      {
+        "distanceKm": 60,
+        "elevationM": null
+      }
+    ]
   },
   {
     "name": "Blodomloppet Jönköping",
@@ -1716,6 +2193,19 @@
     "source": "amble"
   },
   {
+    "name": "Paris–Brest–Paris",
+    "sport": "ride",
+    "date": "2027-08-22",
+    "location": "Rambouillet",
+    "country": "FR",
+    "distanceKm": 1230,
+    "elevationM": 11000,
+    "url": "https://www.paris-brest-paris.org/",
+    "confirmed": true,
+    "source": "curated",
+    "everyYears": 4
+  },
+  {
     "name": "Blodomloppet Östersund",
     "sport": "run",
     "date": "2027-08-23",
@@ -1855,8 +2345,8 @@
     "country": "AT",
     "distanceKm": 227,
     "elevationM": 5500,
-    "url": "https://www.oetztaler-radmarathon.com/",
-    "confirmed": false,
+    "url": "https://www.soelden.com/de/events-freizeittipps/events/oetztaler-radmarathon",
+    "confirmed": true,
     "source": "curated"
   },
   {
@@ -1956,6 +2446,18 @@
     "source": "amble"
   },
   {
+    "name": "Alpenbrevet",
+    "sport": "ride",
+    "date": "2027-09-04",
+    "location": "Andermatt",
+    "country": "CH",
+    "distanceKm": null,
+    "elevationM": null,
+    "url": "https://alpenbrevet.ch/",
+    "confirmed": true,
+    "source": "curated"
+  },
+  {
     "name": "IRONMAN Belgium Knokke-Heist",
     "sport": "triathlon",
     "date": "2027-09-05",
@@ -1978,6 +2480,18 @@
     "url": "https://www.tampereenmaratonklubi.com/tamperemaraton/",
     "confirmed": true,
     "source": "amble"
+  },
+  {
+    "name": "Kitzbüheler Radmarathon",
+    "sport": "ride",
+    "date": "2027-09-05",
+    "location": "Kitzbühel",
+    "country": "AT",
+    "distanceKm": 216,
+    "elevationM": 4400,
+    "url": "https://www.echtsteil.at/",
+    "confirmed": true,
+    "source": "curated"
   },
   {
     "name": "Blodomloppet Eskilstuna",
@@ -2182,6 +2696,32 @@
     "url": "https://generali-koeln-marathon.de/",
     "confirmed": false,
     "source": "curated"
+  },
+  {
+    "name": "Sparkassen Münsterland Giro",
+    "sport": "ride",
+    "date": "2027-10-03",
+    "location": "Münster",
+    "country": "DE",
+    "distanceKm": null,
+    "elevationM": null,
+    "url": "https://muensterland-giro.de/",
+    "confirmed": false,
+    "source": "curated",
+    "options": [
+      {
+        "distanceKm": 125,
+        "elevationM": null
+      },
+      {
+        "distanceKm": 95,
+        "elevationM": null
+      },
+      {
+        "distanceKm": 65,
+        "elevationM": null
+      }
+    ]
   },
   {
     "name": "Vantaan Maraton",

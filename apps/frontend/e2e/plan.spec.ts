@@ -45,6 +45,21 @@ test.describe("Plan setup", () => {
     await expect(page.getByText(/date not confirmed/)).toBeVisible()
   })
 
+  test("an event with several routes asks for the route", async ({ authedPage: page }) => {
+    await page.getByLabel("Search events").fill("alpen")
+    await expect(page.getByText(/Alpen Radtour is listed under “Cycling”/)).toBeVisible()
+    await page.getByText("Cycling", { exact: true }).click()
+    await expect(page.getByRole("button", { name: "Alpen Radtour: 24 h" })).toBeVisible()
+    await page.getByRole("button", { name: "Alpen Radtour: 240 km · 2,960 m ↑" }).click()
+    await expect(page.getByTestId("picked-event")).toContainText("240 km · 2,960 m ↑")
+    await page.getByRole("button", { name: "Choose another" }).click()
+    await page.getByRole("button", { name: "Alpen Radtour: 24 h" }).click()
+    const body = await jsonBody(page, "/training/plan", "POST", () =>
+      page.getByRole("button", { name: "Create plan" }).click()
+    )
+    expect(body.event).toMatchObject({ name: "Alpen Radtour", distanceKm: null, durationHours: 24 })
+  })
+
   test("a goal without event needs no event", async ({ authedPage: page }) => {
     await page.getByText("Build a base").click()
     const body = await jsonBody(page, "/training/plan", "POST", () =>

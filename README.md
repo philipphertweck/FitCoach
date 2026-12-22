@@ -106,6 +106,7 @@ Anything other than `localhost` should be served over HTTPS (e.g. behind a rever
 | `CLAUDE_API_KEY` | – | Instance-wide fallback Claude key; usually set in Settings instead |
 | `FRONTEND_URL` | – | Frontend origin allowed by CORS (default `http://localhost:3001`) |
 | `NEXT_PUBLIC_API_URL` | – | API URL the browser calls, read at **build** time (default `http://localhost:3000`) |
+| `RACE_CALENDAR_URL` | – | Address of the race list (default: this repository's `race-calendar` branch) |
 | `POSTHOG_API_KEY` | – | Optional usage analytics; disabled if unset |
 | `POSTHOG_HOST` | – | Default `https://eu.i.posthog.com` |
 
@@ -125,7 +126,8 @@ All activity data, wellness data, chat history and credentials live in your own 
 
 - **Anthropic Claude API** — recent activities, sleep, HRV, Body Battery, stress, resting heart rate, your profile, the coming workouts of your training plan, the name and date of your target event and chat messages are sent to generate coaching answers. Opening a wellness detail view sends that one metric's series (up to a year, as weekly averages) with its normal range and trend. Raw Garmin payloads are never sent. See [Anthropic's privacy policy](https://www.anthropic.com/privacy).
 - **Garmin** — the data source; data is fetched and stored locally.
-- **Event links** — only when you paste an event link and click *Read details*, your server fetches that page. The race calendar itself ships with FitCoach and needs no request.
+- **Event links** — only when you paste an event link and click *Read details*, your server fetches that page. 
+- **GitHub** — at most once a day your server fetches the public race calendar (`RACE_CALENDAR_URL`). No user data is sent.
 - **PostHog** (optional, off unless `POSTHOG_API_KEY` is set) — usage analytics and LLM metrics. Privacy mode is forced on every Claude call, so no prompt or response content is sent. EU instance by default.
 
 To delete everything: `docker compose down -v`.
@@ -176,6 +178,8 @@ Weekly load steps, zones, recovery weeks and triathlon details are common coachi
 ### Race calendar
 
 Race dates partly from [Amble race calendar 2027 (amble.coach)](https://amble.coach/races/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), converted to FitCoach's format. Always check dates with the organiser.
+
+Dates change every year. A weekly GitHub Action (`.github/workflows/race-calendar.yml`) reads the organisers' pages, looks for the next edition and publishes the list on the branch `race-calendar`. Your server fetches that list at most once a day; without it, the bundled list is used. A race whose next date is not known yet moves to the same weekday a year later and is marked "date not confirmed". Routes and climbing are maintained by hand in `apps/api/src/data/race-calendar.json`.
 
 <details>
 <summary><strong>API reference</strong></summary>

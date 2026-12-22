@@ -239,6 +239,8 @@ export const de: Dict = {
       update: "Änderungen speichern",
       search: "Events suchen",
       searchPlaceholder: "Name, Ort oder Land",
+      otherSport: (name: string, sport: string) =>
+        `${name} gehört zu „${sport}“. Ändere oben die Sportart.`,
       noneFound: "Kein Event gefunden. Trage unten dein eigenes ein.",
       more: (n: number) => `${n} weitere. Grenze die Suche ein.`,
       unconfirmed: "Termin nicht bestätigt",

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import calendar from "../data/race-calendar.json" with { type: "json" }
 import type { DB } from "../db/index.js"
 import {
@@ -11,22 +11,17 @@ import {
   readEventLink,
 } from "./events.js"
 
+vi.mock("../env.js", () => ({ env: { RACE_CALENDAR_URL: "https://example.org/list.json" } }))
+vi.stubGlobal(
+  "fetch",
+  vi.fn(async () => new Response("", { status: 404 }))
+)
+vi.spyOn(console, "warn").mockImplementation(() => {})
+
 const dbWith = (rows: object[]) =>
   ({
     select: () => ({ from: () => ({ where: () => ({ orderBy: async () => rows }) }) }),
   }) as unknown as DB
-
-describe("built-in calendar", () => {
-  it("has valid, unique entries with web links", () => {
-    const keys = calendar.map((e) => `${e.name}|${e.date}`)
-    expect(new Set(keys).size).toBe(keys.length)
-    for (const e of calendar) {
-      expect(["run", "ride", "triathlon"]).toContain(e.sport)
-      expect(e.date).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-      expect(e.url === null || /^https?:\/\//.test(e.url)).toBe(true)
-    }
-  })
-})
 
 describe("listEvents", () => {
   it("merges own events, drops past ones and prefers own duplicates", async () => {

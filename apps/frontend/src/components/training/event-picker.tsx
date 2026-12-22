@@ -7,7 +7,14 @@ import { api } from "@/lib/api"
 import { useI18n } from "@/lib/i18n/client"
 import { addDays, formatDay } from "@/lib/training"
 import { localDate } from "@/lib/utils"
-import type { EventInput, EventSport, PlanEvent, PlanSport, RaceEvent } from "@fitcoach/shared"
+import type {
+  EventInput,
+  EventSport,
+  PlanEvent,
+  PlanSport,
+  RaceEvent,
+  RaceOption,
+} from "@fitcoach/shared"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ChevronDown, Trash2 } from "lucide-react"
 import { useState } from "react"
@@ -43,14 +50,23 @@ export function EventPicker({
     mutationFn: (id: string) => api.delete(`/events/${id}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["events"] }),
   })
-  const pick = ({ name, sport: sp, date: d, distanceKm, elevationM }: PlanEvent) =>
-    onChange({ name, sport: sp, date: d, distanceKm, elevationM })
+  const pick = (
+    { name, sport: sp, date: d }: PlanEvent,
+    { distanceKm, elevationM, durationHours }: RaceOption
+  ) => onChange({ name, sport: sp, date: d, distanceKm, elevationM, durationHours })
 
+  const route = (o: RaceOption) =>
+    [
+      o.durationHours && `${o.durationHours} h`,
+      o.distanceKm && `${o.distanceKm.toLocaleString(locale)} km`,
+      o.elevationM && `${o.elevationM.toLocaleString(locale)} m ↑`,
+    ]
+      .filter(Boolean)
+      .join(" · ")
   const details = (e: PlanEvent & Partial<RaceEvent>) =>
     [
       formatDay(e.date, locale, { day: "numeric", month: "short", year: "numeric" }),
-      e.distanceKm && `${e.distanceKm.toLocaleString(locale)} km`,
-      e.elevationM && `${e.elevationM.toLocaleString(locale)} m ↑`,
+      route(e),
       [e.location, e.country].filter(Boolean).join(", "),
       e.confirmed === false && s.unconfirmed,
     ]
@@ -74,13 +90,15 @@ export function EventPicker({
     )
 
   const needle = query.trim().toLowerCase()
-  const found = (data?.events ?? []).filter(
+  const matches = (data?.events ?? []).filter(
     (e) =>
       e.date > date &&
       e.date <= addDays(date, 730) &&
-      fitsPlan(e, sport) &&
       [e.name, e.location, e.country].some((x) => x?.toLowerCase().includes(needle))
   )
+  const found = matches.filter((e) => fitsPlan(e, sport))
+  const elsewhere = needle ? matches.find((e) => !fitsPlan(e, sport)) : undefined
+  const none = elsewhere ? s.otherSport(elsewhere.name, t.plan.sport[elsewhere.sport]) : s.noneFound
   return (
     <div className="space-y-3">
       <div className="space-y-1">
@@ -94,19 +112,39 @@ export function EventPicker({
         />
       </div>
       {(isError || (data && found.length === 0)) && (
-        <p className="text-sm text-muted-foreground">{isError ? t.plan.loadFailed : s.noneFound}</p>
+        <p className="text-sm text-muted-foreground">{isError ? t.plan.loadFailed : none}</p>
       )}
       <ul className="divide-y divide-border">
         {found.slice(0, SHOWN).map((e) => (
           <li key={e.id} className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => pick(e)}
-              className="min-w-0 flex-1 rounded-xl px-1 py-2.5 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <span className="block truncate font-semibold">{e.name}</span>
-              <span className="block text-xs text-muted-foreground">{details(e)}</span>
-            </button>
+            {e.options ? (
+              <div className="min-w-0 flex-1 px-1 py-2.5">
+                <span className="block truncate font-semibold">{e.name}</span>
+                <span className="block text-xs text-muted-foreground">{details(e)}</span>
+                <span className="mt-2 flex flex-wrap gap-1.5">
+                  {e.options.map((o) => (
+                    <button
+                      key={route(o)}
+                      type="button"
+                      aria-label={`${e.name}: ${route(o)}`}
+                      onClick={() => pick(e, o)}
+                      className="rounded-full bg-muted px-3 py-1.5 text-xs font-medium hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {route(o)}
+                    </button>
+                  ))}
+                </span>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => pick(e, e)}
+                className="min-w-0 flex-1 rounded-xl px-1 py-2.5 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span className="block truncate font-semibold">{e.name}</span>
+                <span className="block text-xs text-muted-foreground">{details(e)}</span>
+              </button>
+            )}
             {e.own && (
               <button
                 type="button"
@@ -123,7 +161,7 @@ export function EventPicker({
       {found.length > SHOWN && (
         <p className="text-xs text-muted-foreground">{s.more(found.length - SHOWN)}</p>
       )}
-      <OwnEvent sport={SPORTS[sport][0]} onSaved={pick} />
+      <OwnEvent sport={SPORTS[sport][0]} onSaved={(e) => pick(e, e)} />
       <p className="text-xs text-muted-foreground">
         {s.attribution}{" "}
         <a

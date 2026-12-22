@@ -33,6 +33,7 @@ import { HARD, easyRunPace, withTargets } from "./workouts.js"
 /** Expected race duration; without data a cautious middle value. */
 export function eventHours(event: PlanEvent | null, t: Thresholds): number {
   if (!event) return 2
+  if (event.durationHours) return event.durationHours
   const km = event.distanceKm
   if (!km) return 3
   const climb = (event.elevationM ?? 0) / 1000

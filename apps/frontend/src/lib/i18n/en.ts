@@ -234,6 +234,8 @@ export const en = {
       update: "Save changes",
       search: "Search events",
       searchPlaceholder: "Name, place or country",
+      otherSport: (name: string, sport: string) =>
+        `${name} is listed under “${sport}”. Change the sport above.`,
       noneFound: "No event found. Add your own below.",
       more: (n: number) => `${n} more. Narrow your search.`,
       unconfirmed: "date not confirmed",

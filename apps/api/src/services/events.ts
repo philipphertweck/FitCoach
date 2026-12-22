@@ -9,9 +9,9 @@ import {
   type RaceEvent,
 } from "@fitcoach/shared"
 import { and, asc, eq, gte } from "drizzle-orm"
-import calendar from "../data/race-calendar.json" with { type: "json" }
 import type { DB } from "../db/index.js"
 import { raceEvents } from "../db/schema.js"
+import { loadCalendar } from "./race-calendar-feed.js"
 
 const key = (e: { name: string; date: string }) => `${e.name.toLowerCase()}|${e.date}`
 
@@ -31,16 +31,9 @@ export async function listEvents(db: DB, userId: string, date: string): Promise<
     })
   )
   const mine = new Set(own.map(key))
-  const builtIn = calendar
-    .filter((e) => e.date >= date && !mine.has(key(e)))
-    .map(
-      ({ source: _s, sport, ...e }): RaceEvent => ({
-        ...e,
-        id: key(e),
-        sport: sport as EventSport,
-        own: false,
-      })
-    )
+  const builtIn = loadCalendar(date)
+    .filter((e) => !mine.has(key(e)))
+    .map(({ source: _s, everyYears: _y, ...e }): RaceEvent => ({ ...e, id: key(e), own: false }))
   return [...own, ...builtIn].sort((a, b) => a.date.localeCompare(b.date))
 }
 

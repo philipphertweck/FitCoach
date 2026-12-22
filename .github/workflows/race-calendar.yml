@@ -1,0 +1,43 @@
+name: Race calendar
+
+# Looks for new race dates every week and publishes the list on the branch `race-calendar`,
+# where every installation picks it up. The app falls back to the bundled list.
+on:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: race-calendar
+
+jobs:
+  update:
+    name: Update race dates
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6
+        with:
+          node-version: "24"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter shared build
+      - name: Load the last published list
+        run: |
+          if git fetch --depth 1 origin race-calendar; then
+            git show FETCH_HEAD:race-calendar.json > "$RUNNER_TEMP/previous.json"
+          fi
+      - run: pnpm --filter api race-calendar "$RUNNER_TEMP/race-calendar.json" "$RUNNER_TEMP/previous.json"
+      - name: Publish
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --orphan race-calendar
+          cp "$RUNNER_TEMP/race-calendar.json" race-calendar.json
+          git add race-calendar.json
+          git commit -m "chore: update race dates"
+          git push --force origin race-calendar

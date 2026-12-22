@@ -59,12 +59,19 @@ const oneLine = z
 
 const MAX_PLAN_DAYS = 730
 
-export const PlanEventSchema = z.object({
+/** One route of an event. */
+export const RaceOptionSchema = z.object({
+  distanceKm: z.number().positive().max(2000).nullable(),
+  elevationM: z.number().min(0).max(50_000).nullable(),
+  /** Races over a fixed time, such as 24 hours. */
+  durationHours: z.number().positive().max(48).nullish(),
+})
+export type RaceOption = z.infer<typeof RaceOptionSchema>
+
+export const PlanEventSchema = RaceOptionSchema.extend({
   name: oneLine.pipe(z.string().min(1)),
   sport: EventSportSchema,
   date: z.iso.date(),
-  distanceKm: z.number().positive().max(2000).nullable(),
-  elevationM: z.number().min(0).max(50_000).nullable(),
 })
 export type PlanEvent = z.infer<typeof PlanEventSchema>
 
@@ -195,7 +202,7 @@ export type Analysis = {
   efficiency: { run: EfficiencyPoint[]; ride: EfficiencyPoint[] }
 }
 
-export const EventInputSchema = PlanEventSchema.extend({
+export const EventInputSchema = PlanEventSchema.omit({ durationHours: true }).extend({
   location: oneLine.nullable(),
   url: z
     .url({ protocol: /^https?$/ })
@@ -210,6 +217,8 @@ export type RaceEvent = EventInput & {
   /** false = date expected but not verified on the organiser's page */
   confirmed: boolean
   own: boolean
+  /** Routes to choose from. */
+  options?: RaceOption[]
 }
 
 const doi = (id: string) => `https://doi.org/${id}`

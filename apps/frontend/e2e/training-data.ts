@@ -81,6 +81,14 @@ export const EVENTS: { events: RaceEvent[] } = {
     elevationM: null,
     url: null,
     own: false,
+    ...(e.sport === "ride" && {
+      distanceKm: null,
+      options: [
+        { distanceKm: 240, elevationM: 2960 },
+        { distanceKm: 65, elevationM: 780 },
+        { distanceKm: null, elevationM: null, durationHours: 24 },
+      ],
+    }),
   })),
 }
 
