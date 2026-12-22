@@ -6,7 +6,7 @@ import { useI18n } from "@/lib/i18n/client"
 export default function ErrorPage({
   error,
   reset,
-}: { error: Error & { digest?: string }; reset: () => void }) {
+}: Readonly<{ error: Error & { digest?: string }; reset: () => void }>) {
   const { t } = useI18n()
   return <ErrorBoundary error={error} reset={reset} title={t.errors.planFailed} />
 }

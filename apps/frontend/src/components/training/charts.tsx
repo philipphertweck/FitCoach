@@ -76,7 +76,9 @@ export function FitnessChart({
             {...tooltip}
             labelFormatter={(d, rows) => {
               const tsb = (rows?.[0]?.payload as { tsb?: number } | undefined)?.tsb
-              return `${short(String(d))}${tsb === undefined ? "" : ` · ${t.analysis.form} ${tsb.toLocaleString(locale)}`}`
+              const day = short(String(d))
+              if (tsb === undefined) return day
+              return `${day} · ${t.analysis.form} ${tsb.toLocaleString(locale)}`
             }}
             formatter={(v) => Number(v).toLocaleString(locale)}
           />

@@ -84,7 +84,7 @@ describe("taper", () => {
       workouts.filter((w) => w.date >= from && w.date < shiftDate(from, 7) && w.type !== "event")
     expect(minutes(week("2027-02-08"))).toBeLessThan(minutes(week("2027-02-01")) * 0.85)
     expect(minutes(week("2027-02-15"))).toBeLessThan(minutes(week("2027-02-01")) * 0.5)
-    expect(week("2027-02-08").length).toBe(week("2027-02-01").length)
+    expect(week("2027-02-08")).toHaveLength(week("2027-02-01").length)
     expect(week("2027-02-08").some((w) => HARD.has(w.type))).toBe(true)
   })
   it("ends with the race and a free day before it", () => {

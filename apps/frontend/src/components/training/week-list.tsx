@@ -96,11 +96,12 @@ export function WeekStrip({
       {Array.from({ length: 7 }, (_, i) => addDays(start, i)).map((day) => {
         const w = workouts.find((x) => x.date === day)
         const name = w ? `${t.plan.type[w.type]}, ${t.plan.minutes(w.minutes)}` : t.plan.restDay
+        const label = [name, w && status(w, t)].filter(Boolean).join(", ")
         return (
           <button
             key={day}
             type="button"
-            aria-label={`${formatDay(day, locale, { weekday: "long" })}: ${name}${w && status(w, t) ? `, ${status(w, t)}` : ""}`}
+            aria-label={`${formatDay(day, locale, { weekday: "long" })}: ${label}`}
             onClick={() => onOpen(day)}
             className={cn(
               "flex flex-col items-center gap-1.5 rounded-2xl py-2 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",

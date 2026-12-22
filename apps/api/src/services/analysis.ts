@@ -58,7 +58,7 @@ export type Distribution = { low: number; moderate: number; high: number; hours:
 export function intensityDistribution(sessions: Session[]): Distribution | null {
   const sum = [0, 0, 0, 0, 0]
   for (const s of sessions) {
-    if (!s.hrZones || !SPORTS.some((x) => x === s.sport)) continue
+    if (!s.hrZones || !(SPORTS as readonly string[]).includes(s.sport)) continue
     for (const [i, seconds] of s.hrZones.entries()) sum[i] += seconds
   }
   const total = sum.reduce((a, b) => a + b, 0)

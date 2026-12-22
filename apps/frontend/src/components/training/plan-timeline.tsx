@@ -28,7 +28,8 @@ export function PlanTimeline({
           >
             <ol className="flex h-28 items-end gap-1">
               {p.weeks.map((w) => {
-                const title = `${t.trends.weekOf} ${formatDay(w.start, locale, { day: "numeric", month: "short" })}: ${t.plan.load} ${w.load}${w.recovery ? ` · ${t.plan.recoveryWeek}` : ""}`
+                const suffix = w.recovery ? ` · ${t.plan.recoveryWeek}` : ""
+                const title = `${t.trends.weekOf} ${formatDay(w.start, locale, { day: "numeric", month: "short" })}: ${t.plan.load} ${w.load}${suffix}`
                 return (
                   <li
                     key={w.start}

@@ -252,7 +252,8 @@ export function parseEventPage(html: string, url: string): EventInput | null {
       if (!/Event\b/.test(type) || typeof o.startDate !== "string") continue
       const place = nodes(o.location)[0]
       const address = nodes(place?.address)[0]
-      const all = `${o.name} ${o.description ?? ""} ${type}`
+      const description = typeof o.description === "string" ? o.description : ""
+      const all = `${o.name} ${description} ${type}`
       const [event] = valid({
         name: text(o.name),
         sport: guessSport(all),
@@ -268,20 +269,22 @@ export function parseEventPage(html: string, url: string): EventInput | null {
   return null
 }
 
+// Private, loopback, link-local, test, multicast and reserved ranges: leading octets, prefix length.
+const RESERVED_V4: [number[], number][] = [
+  [[0], 8],
+  [[10], 8],
+  [[100, 64], 10],
+  [[127], 8],
+  [[169, 254], 16],
+  [[172, 16], 12],
+  [[192, 0, 0], 24],
+  [[192, 168], 16],
+  [[198, 18], 15],
+  [[224], 3],
+]
 const blocked = new BlockList()
-for (const [net, bits] of [
-  ["0.0.0.0", 8],
-  ["10.0.0.0", 8],
-  ["100.64.0.0", 10],
-  ["127.0.0.0", 8],
-  ["169.254.0.0", 16],
-  ["172.16.0.0", 12],
-  ["192.0.0.0", 24],
-  ["192.168.0.0", 16],
-  ["198.18.0.0", 15],
-  ["224.0.0.0", 3],
-] as const)
-  blocked.addSubnet(net, bits, "ipv4")
+for (const [octets, bits] of RESERVED_V4)
+  blocked.addSubnet([...octets, 0, 0, 0].slice(0, 4).join("."), bits, "ipv4")
 
 /** Only global unicast addresses: the server must never be used to reach the home network. */
 export function isPublicAddress(ip: string): boolean {

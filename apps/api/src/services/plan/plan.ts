@@ -276,7 +276,7 @@ export async function deletePlan(db: DB, userId: string): Promise<void> {
 }
 
 /** Sets or clears the time available on one day. Returns false without a plan. */
-export async function changeDay(db: DB, userId: string, change: DayChange): Promise<boolean> {
+export function changeDay(db: DB, userId: string, change: DayChange): Promise<boolean> {
   return db.transaction(async (tx) => {
     const [plan] = await tx
       .select({ dayChanges: trainingPlans.dayChanges })

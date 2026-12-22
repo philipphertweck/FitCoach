@@ -1,6 +1,6 @@
 "use client"
 
-import { StepChart } from "@/components/training/step-chart"
+import { StepChart, withStart } from "@/components/training/step-chart"
 import { Button } from "@/components/ui/button"
 import { api } from "@/lib/api"
 import type { Dict } from "@/lib/i18n"
@@ -72,14 +72,10 @@ function target(s: Step, workout: PlanWorkout): string {
 export function StepList({ workout, t }: Readonly<{ workout: PlanWorkout; t: Dict }>) {
   return (
     <ul className="divide-y divide-border">
-      {workout.steps.map((s, i) => {
+      {withStart(workout.steps).map((s) => {
         const what = s.discipline ? t.plan.sport[s.discipline] : t.plan.step[s.kind]
         return (
-          <li
-            // biome-ignore lint/suspicious/noArrayIndexKey: static list, order is identity
-            key={i}
-            className="flex items-baseline justify-between gap-3 py-2 text-sm"
-          >
+          <li key={s.start} className="flex items-baseline justify-between gap-3 py-2 text-sm">
             <span>
               <b className="font-semibold tabular-nums">
                 {s.repeat ? `${s.repeat} × ` : ""}

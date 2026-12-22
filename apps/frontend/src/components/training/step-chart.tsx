@@ -14,6 +14,16 @@ export function expandSteps(steps: Step[]): Step[] {
   return out
 }
 
+/** Adds the minute each step starts at: a stable key. */
+export function withStart(steps: Step[]): (Step & { start: number })[] {
+  let start = 0
+  return steps.map((s) => {
+    const step = { ...s, start }
+    start += s.minutes
+    return step
+  })
+}
+
 const HEIGHT = ["", "25%", "42%", "62%", "82%", "100%"]
 const OPACITY = [0, 0.3, 0.45, 0.65, 0.85, 1]
 
@@ -30,10 +40,9 @@ export function StepChart({
       data-testid="step-chart"
       className={cn("flex h-16 items-end gap-[2px]", className)}
     >
-      {expandSteps(steps).map((s, i) => (
+      {withStart(expandSteps(steps)).map((s) => (
         <div
-          // biome-ignore lint/suspicious/noArrayIndexKey: static list, order is identity
-          key={i}
+          key={s.start}
           className="min-w-[2px] rounded-t-[4px] bg-primary"
           style={{ flexGrow: s.minutes, height: HEIGHT[s.zone], opacity: OPACITY[s.zone] }}
         />

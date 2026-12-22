@@ -75,24 +75,25 @@ export const taperShare = (daysToEvent: number, days: number) =>
 
 type Outline = { start: string; index: number; phase: Phase; recovery: boolean }
 
+/** Mondays from `first` to `last`, at most MAX_WEEKS. */
+function weekStarts(first: string, last: string): string[] {
+  const count = Math.floor(diffDays(first, last) / 7) + 1
+  return Array.from({ length: Math.min(MAX_WEEKS, Math.max(0, count)) }, (_, i) =>
+    shiftDate(first, 7 * i)
+  )
+}
+
 /** Phases of the whole plan, one entry per Monday week. Depends only on the plan, never on today. */
 export function outline(
   p: Pick<EngineInput, "goal" | "event" | "startDate" | "eventHours">,
   until: string
 ): Outline[] {
   const first = mondayOf(p.startDate)
-  const weeks: Outline[] = []
-  if (!p.event) {
-    for (
-      let i = 0, start = first;
-      start <= until && i < MAX_WEEKS;
-      i++, start = shiftDate(start, 7)
-    ) {
+  if (!p.event)
+    return weekStarts(first, until).map((start, i) => {
       const building = p.goal === "faster" && i >= 4
-      weeks.push({ start, index: i, phase: building ? "build" : "base", recovery: i % 4 === 3 })
-    }
-    return weeks
-  }
+      return { start, index: i, phase: building ? "build" : "base", recovery: i % 4 === 3 }
+    })
   const raceWeek = mondayOf(p.event.date)
   const taperFrom = shiftDate(p.event.date, -taperDays(p.eventHours))
   // A week counts as taper when most of it lies in the taper.
@@ -104,7 +105,7 @@ export function outline(
   const base = load - peak - build
   const after = p.eventHours >= 4 ? 2 : 1
   const last = shiftDate(raceWeek, 7 * after)
-  for (let i = 0, start = first; start <= last && i < MAX_WEEKS; i++, start = shiftDate(start, 7)) {
+  return weekStarts(first, last).map((start, i) => {
     let phase: Phase = "taper"
     if (start > raceWeek) phase = "recovery"
     else if (i < base) phase = "base"
@@ -112,9 +113,8 @@ export function outline(
     else if (i < load) phase = "peak"
     // No recovery week right before the peak block or the taper: that would waste the build-up.
     const recovery = i % 4 === 3 && i < load - 1 && phase !== "peak"
-    weeks.push({ start, index: i, phase, recovery })
-  }
-  return weeks
+    return { start, index: i, phase, recovery }
+  })
 }
 
 // Weekly load relative to current fitness (rule of thumb): above 1 builds, 1 maintains.
@@ -278,17 +278,15 @@ type WeekContext = {
   hardBefore: string[]
 }
 
-function planWeek(c: WeekContext): { workouts: DraftWorkout[]; hard: string[] } {
-  const { input, outline: w } = c
-  const { event, today } = input
-  const current = c.ahead === 0
-  const eventInWeek = event && mondayOf(event.date) === w.start ? event : null
+/** Days of the week with enough time, without the free days around the race. */
+function trainingDays(input: EngineInput, start: string): Day[] {
+  const { event } = input
   const all: Day[] = input.availability.map((cap, i) => {
-    const date = shiftDate(w.start, i)
+    const date = shiftDate(start, i)
     const change = input.dayChanges[date]
     return { date, cap: change?.minutes ?? cap, forced: (change?.minutes ?? 0) >= MIN_CAP }
   })
-  const days = all.filter(
+  return all.filter(
     (d) =>
       d.cap >= MIN_CAP &&
       d.date >= input.startDate &&
@@ -297,6 +295,38 @@ function planWeek(c: WeekContext): { workouts: DraftWorkout[]; hard: string[] } 
         d.date < shiftDate(event.date, -1) ||
         d.date > shiftDate(event.date, input.eventHours >= 3 ? 3 : 1))
   )
+}
+
+/** Sport and type of one session before day changes and readiness are applied. */
+function sessionKind(
+  input: EngineInput,
+  w: Outline,
+  role: Slot["role"],
+  n: number,
+  cap: number,
+  runCap: number
+): { sport: WorkoutSport; type: WorkoutType } {
+  const sport = sportFor(input, w.index, role, n)
+  if (w.phase === "recovery") return { sport, type: "recovery" }
+  if (role === "long") {
+    const brickPhase = w.phase === "build" || w.phase === "peak"
+    if (input.sport === "triathlon" && brickPhase && cap >= 75)
+      return { sport: "triathlon", type: "brick" }
+    return { sport, type: "long" }
+  }
+  // Without a run base an interval session would break the single-run limit.
+  if (role === "easy" || (sport === "run" && runCap < MIN_HARD)) return { sport, type: "endurance" }
+  const types = hardTypes(input, w)
+  const type = types[(w.index + n) % types.length]
+  return { sport, type: type === "race_pace" && !input.event ? "threshold" : type }
+}
+
+function planWeek(c: WeekContext): { workouts: DraftWorkout[]; hard: string[] } {
+  const { input, outline: w } = c
+  const { event, today } = input
+  const current = c.ahead === 0
+  const eventInWeek = event && mondayOf(event.date) === w.start ? event : null
+  const days = trainingDays(input, w.start)
   // Frequency follows the full week, not the reduced one: tapering cuts minutes, not sessions.
   let most = input.goal === "comeback" ? 5 : 6
   if (w.phase === "recovery") most = 3
@@ -329,7 +359,6 @@ function planWeek(c: WeekContext): { workouts: DraftWorkout[]; hard: string[] } 
   )
 
   const runCap = input.runCap * 1.1 ** c.ahead
-  const types = hardTypes(input, w)
   const taper = event ? taperDays(input.eventHours) : 0
   const toEvent = (date: string) => (event ? diffDays(date, event.date) : Number.POSITIVE_INFINITY)
   const inTaper = (date: string) => toEvent(date) >= 0 && toEvent(date) <= taper
@@ -340,18 +369,8 @@ function planWeek(c: WeekContext): { workouts: DraftWorkout[]; hard: string[] } 
     if (d.date === longDay) role = "long"
     else if (hardDays.has(d.date)) role = "hard"
     const n = used[role]++
-    let sport: WorkoutSport = sportFor(input, w.index, role, n)
-    let type: WorkoutType = role === "long" ? "long" : "endurance"
-    // Without a run base an interval session would break the single-run limit.
-    if (role === "hard" && (sport !== "run" || runCap >= MIN_HARD))
-      type = types[(w.index + n) % types.length]
-    if (type === "race_pace" && !event) type = "threshold"
-    if (w.phase === "recovery") type = "recovery"
-    const brickPhase = w.phase === "build" || w.phase === "peak"
-    if (input.sport === "triathlon" && role === "long" && brickPhase && d.cap >= 75) {
-      sport = "triathlon"
-      type = "brick"
-    }
+    const kind = sessionKind(input, w, role, n, d.cap, runCap)
+    let type = kind.type
     let reason: PlanReason | null = null
     if (w.recovery) reason = "recovery_week"
     if (inTaper(d.date)) reason = "taper"
@@ -365,7 +384,7 @@ function planWeek(c: WeekContext): { workouts: DraftWorkout[]; hard: string[] } 
       role = "easy"
       reason = "low_readiness"
     }
-    return { ...d, role, sport, type, reason }
+    return { ...d, role, sport: kind.sport, type, reason }
   })
 
   const raceZone = input.eventHours <= 1.5 ? 4 : 3

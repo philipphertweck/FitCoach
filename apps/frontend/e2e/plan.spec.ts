@@ -39,14 +39,14 @@ test.describe("Plan setup", () => {
   test("changing the sport drops an event that no longer fits", async ({ authedPage: page }) => {
     await page.getByRole("button", { name: /Berlin Marathon/ }).click()
     await expect(page.getByTestId("picked-event")).toBeVisible()
-    await page.getByRole("radio", { name: "Cycling" }).check({ force: true })
+    await page.getByText("Cycling", { exact: true }).click()
     await expect(page.getByTestId("picked-event")).toHaveCount(0)
     await expect(page.getByText("Alpen Radtour")).toBeVisible()
     await expect(page.getByText(/date not confirmed/)).toBeVisible()
   })
 
   test("a goal without event needs no event", async ({ authedPage: page }) => {
-    await page.getByRole("radio", { name: /Build a base/ }).check({ force: true })
+    await page.getByText("Build a base").click()
     const body = await jsonBody(page, "/training/plan", "POST", () =>
       page.getByRole("button", { name: "Create plan" }).click()
     )
@@ -54,7 +54,7 @@ test.describe("Plan setup", () => {
   })
 
   test("needs two training days", async ({ authedPage: page }) => {
-    await page.getByRole("radio", { name: /Build a base/ }).check({ force: true })
+    await page.getByText("Build a base").click()
     for (const d of ["Tuesday", "Thursday", "Saturday"]) await page.getByLabel(d).selectOption("0")
     await expect(page.getByText("Choose at least two training days.")).toBeVisible()
     await expect(page.getByRole("button", { name: "Create plan" })).toBeDisabled()
