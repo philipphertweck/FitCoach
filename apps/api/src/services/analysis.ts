@@ -1,3 +1,4 @@
+import type { Analysis } from "@fitcoach/shared"
 import type { DB } from "../db/index.js"
 import {
   POWER_SECONDS,
@@ -114,7 +115,7 @@ export function efficiency(sessions: Session[], sport: "run" | "ride", t: Thresh
   )
 }
 
-export async function loadAnalysis(db: DB, userId: string, date: string) {
+export async function loadAnalysis(db: DB, userId: string, date: string): Promise<Analysis> {
   const athlete = await loadAthlete(db, userId, date)
   const { sessions, thresholds, profile } = athlete
   const since = (days: number) => {
@@ -140,4 +141,3 @@ export async function loadAnalysis(db: DB, userId: string, date: string) {
     },
   }
 }
-export type Analysis = Awaited<ReturnType<typeof loadAnalysis>>

@@ -15,7 +15,7 @@ export interface GarminStatus {
 export const STATUS_KEY = ["garmin-status"]
 
 export function refreshData(qc: QueryClient) {
-  for (const k of ["stats", "recent-activities", "wellness", "recap"])
+  for (const k of ["stats", "recent-activities", "wellness", "recap", "training", "analysis"])
     void qc.invalidateQueries({ queryKey: [k] })
 }
 

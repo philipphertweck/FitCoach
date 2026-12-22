@@ -2,7 +2,7 @@ import { type Page, expect as pwExpect } from "@playwright/test"
 import { API_BASE, MOCK_ACTIVITY, expect, mockGet, mockStream, test } from "./fixtures"
 
 const STATS_FRESH = { atl: 38, ctl: 52, tsb: 14 }
-const STATS_FATIGUED = { atl: 78, ctl: 55, tsb: -23 }
+const STATS_FATIGUED = { atl: 83, ctl: 55, tsb: -28 }
 const STATS_MODERATE = { atl: 50, ctl: 55, tsb: -5 }
 
 // Same computation as localDate() in lib/utils.ts

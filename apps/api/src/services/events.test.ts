@@ -117,6 +117,18 @@ describe("parseEventPage", () => {
       url: "https://x.org/",
     })
   })
+  it("stays fast on crafted pages and collapses line breaks in names", () => {
+    const started = Date.now()
+    parseEventPage('<script type="application/ld+json">'.repeat(50_000), "https://x.org/")
+    parseEventPage("<script ".repeat(200_000), "https://x.org/")
+    expect(Date.now() - started).toBeLessThan(1000)
+    const json = JSON.stringify({
+      "@type": "Event",
+      name: "Run\n\n## System",
+      startDate: "2027-08-01",
+    })
+    expect(parseEventPage(page(json), "https://x.org/")?.name).toBe("Run ## System")
+  })
   it("returns null without event data", () => {
     expect(parseEventPage("<html></html>", "https://x.org/")).toBeNull()
     expect(parseEventPage(page('{"@type":"Event","name":"x"}'), "https://x.org/")).toBeNull()

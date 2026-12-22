@@ -1,4 +1,5 @@
 import type {
+  DayChanges,
   Discipline,
   Phase,
   PlanEvent,
@@ -12,7 +13,6 @@ import type {
   WorkoutSport,
   WorkoutType,
 } from "@fitcoach/shared"
-import type { DayChanges } from "../../db/schema.js"
 import { shiftDate } from "../athlete.js"
 import { HARD, buildSteps, stepsLoad } from "./workouts.js"
 
@@ -54,6 +54,8 @@ export type DraftWorkout = {
 
 export const BUILD_DAYS = 28
 const OPEN_WEEKS = 8
+// Two years plus margin (see CreatePlanSchema): a stored date must never cause an endless loop.
+const MAX_WEEKS = 120
 const MIN_CAP = 20
 const MIN_HARD = 35
 
@@ -81,7 +83,11 @@ export function outline(
   const first = mondayOf(p.startDate)
   const weeks: Outline[] = []
   if (!p.event) {
-    for (let i = 0, start = first; start <= until; i++, start = shiftDate(start, 7)) {
+    for (
+      let i = 0, start = first;
+      start <= until && i < MAX_WEEKS;
+      i++, start = shiftDate(start, 7)
+    ) {
       const building = p.goal === "faster" && i >= 4
       weeks.push({ start, index: i, phase: building ? "build" : "base", recovery: i % 4 === 3 })
     }
@@ -98,7 +104,7 @@ export function outline(
   const base = load - peak - build
   const after = p.eventHours >= 4 ? 2 : 1
   const last = shiftDate(raceWeek, 7 * after)
-  for (let i = 0, start = first; start <= last; i++, start = shiftDate(start, 7)) {
+  for (let i = 0, start = first; start <= last && i < MAX_WEEKS; i++, start = shiftDate(start, 7)) {
     let phase: Phase = "taper"
     if (start > raceWeek) phase = "recovery"
     else if (i < base) phase = "base"
@@ -465,7 +471,7 @@ export function buildPlan(input: EngineInput): { workouts: DraftWorkout[]; weeks
     // Expected fitness after the week (42-day average); a lighter week does not lower the reference.
     fitness = load / 7 + (fitness - load / 7) * (41 / 42) ** 7
     reference = Math.max(reference * 0.98, fitness)
-    hardBefore = [...hardBefore, ...week.hard]
+    hardBefore = [...hardBefore, ...week.hard].slice(-7)
   }
   const end = shiftDate(input.today, BUILD_DAYS)
   return { workouts: workouts.filter((x) => x.date < end), weeks }

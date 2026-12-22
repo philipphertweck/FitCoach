@@ -2,12 +2,13 @@
 
 import { useI18n } from "@/lib/i18n/client"
 import { cn } from "@/lib/utils"
-import { Activity, BarChart3, Bot, Home, Settings } from "lucide-react"
+import { Activity, BarChart3, Bot, CalendarDays, Home, Settings } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 
 const tabs = [
   { href: "/", icon: Home, key: "home" },
+  { href: "/plan", icon: CalendarDays, key: "plan" },
   { href: "/coach", icon: Bot, key: "coach" },
   { href: "/activities", icon: Activity, key: "activities" },
   { href: "/trends", icon: BarChart3, key: "trends" },
@@ -38,7 +39,7 @@ export function Nav() {
             aria-current={active ? "page" : undefined}
             className={cn(
               item(active),
-              "flex-col px-3.5 py-1.5 text-[11px] md:flex-row md:px-4 md:text-sm font-medium"
+              "flex-col px-2.5 py-1.5 text-[11px] md:flex-row md:px-4 md:text-sm font-medium"
             )}
           >
             <Icon className="h-5 w-5 md:h-4 md:w-4" />

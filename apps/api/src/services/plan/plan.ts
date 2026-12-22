@@ -2,6 +2,7 @@ import { createHash } from "node:crypto"
 import type {
   CreatePlan,
   DayChange,
+  Overview,
   PlanEvent,
   PlanWeek,
   PlanWorkout,
@@ -152,22 +153,6 @@ async function saveBuild(
   })
 }
 
-export type PlanView = {
-  sport: TrainingPlan["sport"]
-  goal: TrainingPlan["goal"]
-  level: TrainingPlan["level"]
-  availability: number[]
-  event: PlanEvent | null
-  startDate: string
-  workouts: PlanWorkout[]
-  weeks: PlanWeek[]
-}
-export type Overview = {
-  readiness: Readiness
-  load: { atl: number; ctl: number; tsb: number } | null
-  plan: PlanView | null
-}
-
 const storedWorkouts = (db: DB, userId: string) =>
   db
     .select()
@@ -253,6 +238,7 @@ export async function loadOverview(db: DB, userId: string, today: string): Promi
       level: plan.level,
       availability: plan.availability,
       event: plan.event,
+      dayChanges: plan.dayChanges,
       startDate: plan.startDate,
       workouts,
       weeks: [...pastWeeks(plan, input.eventHours, series, today), ...built.weeks],
@@ -260,12 +246,28 @@ export async function loadOverview(db: DB, userId: string, today: string): Promi
   }
 }
 
-/** Creates the plan; an existing one is replaced together with its workouts. */
+/** Creates or changes the plan. Past workouts stay; phases only restart when the goal changes. */
 export async function createPlan(db: DB, userId: string, body: CreatePlan): Promise<void> {
   const { date, ...plan } = body
   await db.transaction(async (tx) => {
-    await tx.delete(trainingPlans).where(eq(trainingPlans.userId, userId))
-    await tx.insert(trainingPlans).values({ ...plan, userId, startDate: date })
+    const [old] = await tx
+      .select()
+      .from(trainingPlans)
+      .where(eq(trainingPlans.userId, userId))
+      .for("update")
+    const same =
+      old?.sport === plan.sport && old.goal === plan.goal && old.event?.date === plan.event?.date
+    const row = {
+      ...plan,
+      startDate: same ? old.startDate : date,
+      dayChanges: old?.dayChanges ?? {},
+      builtFor: null,
+      buildHash: null,
+    }
+    await tx
+      .insert(trainingPlans)
+      .values({ ...row, userId })
+      .onConflictDoUpdate({ target: trainingPlans.userId, set: row })
   })
 }
 

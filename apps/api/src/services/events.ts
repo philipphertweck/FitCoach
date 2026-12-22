@@ -220,14 +220,30 @@ const nodes = (v: unknown): Record<string, unknown>[] => {
   return [o, ...nodes(o["@graph"])]
 }
 
+const MAX_BLOCKS = 50
+/** Contents of the page's JSON-LD blocks. Plain index search: a regex could take minutes on a crafted page. */
+function* jsonLdBlocks(html: string): Generator<string> {
+  const lower = html.toLowerCase()
+  let at = 0
+  for (let n = 0; n < MAX_BLOCKS; ) {
+    const open = lower.indexOf("<script", at)
+    const start = open < 0 ? -1 : lower.indexOf(">", open)
+    const end = start < 0 ? -1 : lower.indexOf("</script>", start)
+    if (end < 0) return
+    if (lower.slice(open, start).includes("application/ld+json")) {
+      n++
+      yield html.slice(start + 1, end)
+    }
+    at = end + 9
+  }
+}
+
 /** First schema.org Event in the page's JSON-LD; null when the organiser provides none. */
 export function parseEventPage(html: string, url: string): EventInput | null {
-  for (const m of html.matchAll(
-    /<script[^>]{0,200}application\/ld\+json[^>]{0,200}>([\s\S]*?)<\/script>/gi
-  )) {
+  for (const block of jsonLdBlocks(html)) {
     let data: unknown
     try {
-      data = JSON.parse(m[1])
+      data = JSON.parse(block)
     } catch {
       continue // broken markup on the page: try the next block
     }

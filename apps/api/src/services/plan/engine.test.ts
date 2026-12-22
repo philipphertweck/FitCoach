@@ -58,6 +58,13 @@ describe("outline", () => {
   })
 })
 
+describe("limits", () => {
+  it("never loops over far-away dates", () => {
+    const { weeks } = buildPlan(input({ goal: "event", event: race("9999-12-31") }))
+    expect(weeks.length).toBeLessThanOrEqual(120)
+  })
+})
+
 describe("taper", () => {
   it.each([1, 2, 5])("cuts 41–60 %% of volume for a %i h race", (hours) => {
     const n = taperDays(hours)

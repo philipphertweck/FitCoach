@@ -2,6 +2,7 @@
 
 import { Markdown } from "@/components/markdown"
 import { PageHeader } from "@/components/page-header"
+import { AnalysisPanels } from "@/components/trends/analysis"
 import {
   type ChartActivity,
   WeeklyChart,
@@ -47,6 +48,7 @@ export default function TrendsPage() {
       <PageHeader title={t.trends.title} />
 
       <div className="space-y-4 lg:grid lg:grid-cols-2 lg:gap-4 lg:space-y-0">
+        <AnalysisPanels />
         <WeeklyChart
           title={t.trends.distance}
           dataKey="distance"

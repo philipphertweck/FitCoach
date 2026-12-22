@@ -89,6 +89,10 @@ describe("training routes", () => {
       { goal: "event" },
       { sport: "chess" },
       { date: "2020-01-01" },
+      {
+        goal: "event",
+        event: { name: "x", sport: "run", date: "9999-12-31", distanceKm: 10, elevationM: null },
+      },
     ])
       expect((await call("POST", "/training/plan", { ...plan, ...bad })).statusCode).toBe(400)
     expect(h.createPlan).not.toHaveBeenCalled()

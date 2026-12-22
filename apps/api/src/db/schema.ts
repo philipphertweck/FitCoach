@@ -1,4 +1,5 @@
 import type {
+  DayChanges,
   EventSport,
   Phase,
   PlanEvent,
@@ -208,8 +209,6 @@ export const wellnessNotes = pgTable(
   },
   (table) => [unique().on(table.userId, table.metric, table.period)]
 )
-
-export type DayChanges = Record<string, { minutes: number; easy: boolean }>
 
 export const trainingPlans = pgTable("training_plans", {
   // one active plan per user; creating a new one replaces it

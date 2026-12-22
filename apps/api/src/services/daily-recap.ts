@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto"
+import type { Overview } from "@fitcoach/shared"
 import { and, eq, gte } from "drizzle-orm"
 import { z } from "zod"
 import type { DB } from "../db/index.js"
@@ -11,7 +12,7 @@ import {
   userProfiles,
 } from "../db/schema.js"
 import { computeInsightHash } from "./activity-insight.js"
-import { type Overview, loadOverview } from "./plan/plan.js"
+import { loadOverview } from "./plan/plan.js"
 import { type RecapWellness, loadWellness, settledWellness } from "./wellness.js"
 
 /** Subset of Anthropic stream events used for the recap. */

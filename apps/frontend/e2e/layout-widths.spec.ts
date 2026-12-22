@@ -40,6 +40,7 @@ test.describe("Desktop layout (1280px)", () => {
   test("trends charts sit side by side", async ({ authedPage }) => {
     await mockData(authedPage)
     await authedPage.goto("/trends")
+    await expect(authedPage.getByTestId("analysis-panel").first()).toBeVisible()
     const a = await authedPage.getByTestId("weekly-chart").nth(0).boundingBox()
     const b = await authedPage.getByTestId("weekly-chart").nth(1).boundingBox()
     expect(a && b && Math.abs(a.y - b.y) < 2 && a.x !== b.x).toBe(true)
@@ -110,6 +111,7 @@ test.describe("Phone layout (390px)", () => {
   test("trends charts stack", async ({ authedPage }) => {
     await mockData(authedPage)
     await authedPage.goto("/trends")
+    await expect(authedPage.getByTestId("analysis-panel").first()).toBeVisible()
     const a = await authedPage.getByTestId("weekly-chart").nth(0).boundingBox()
     const b = await authedPage.getByTestId("weekly-chart").nth(1).boundingBox()
     expect(a && b && b.y > a.y + 10).toBe(true)

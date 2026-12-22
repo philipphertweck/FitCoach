@@ -123,6 +123,20 @@ describe.skipIf(!url)("training with a real database", () => {
     expect(after.plan?.workouts.find((w) => w.id === past[0].id)?.rating).toBe(3)
   })
 
+  it("changing the plan keeps history and phases unless the goal changes", async () => {
+    await db
+      .update(schema.trainingPlans)
+      .set({ startDate: shiftDate(today, -14) })
+      .where(eq(schema.trainingPlans.userId, userId))
+    await createPlan(db, userId, { ...plan, availability: [0, 45, 0, 45, 0, 60, 60] })
+    const same = await overview()
+    expect(same.plan?.startDate).toBe(shiftDate(today, -14))
+    expect(same.plan?.workouts.filter((w) => w.date < today)).toHaveLength(2)
+    await createPlan(db, userId, { ...plan, goal: "faster" })
+    expect((await overview()).plan?.startDate).toBe(today)
+    await createPlan(db, userId, plan)
+  })
+
   it("never rebuilds for another date and hides other users' data", async () => {
     const before = await overview()
     await loadOverview(db, userId, shiftDate(today, 30))

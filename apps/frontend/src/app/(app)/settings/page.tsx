@@ -20,6 +20,7 @@ import {
 import type { Dict } from "@/lib/i18n"
 import { setLangCookie, useI18n } from "@/lib/i18n/client"
 import { type Theme, parseTheme, setThemeCookie } from "@/lib/theme"
+import { formatClock, parseClock } from "@/lib/training"
 import { LANG_COOKIE, type Lang, parseLang } from "@fitcoach/shared"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Activity, CheckCircle, Key, LogOut, Palette, User } from "lucide-react"
@@ -66,9 +67,54 @@ interface Profile {
   heightCm: number | null
   maxHeartRate: number | null
   ftpWatts: number | null
+  thresholdHeartRate: number | null
+  thresholdPaceSecondsPerKm: number | null
+  swimPaceSecondsPer100m: number | null
   vo2max: number | null
   goals: string | null
   preferences: string | null
+}
+
+/** min:sec input; keeps the last valid value until the text is a valid pace again. */
+function PaceField({
+  id,
+  label,
+  value,
+  min,
+  max,
+  placeholder,
+  onChange,
+}: Readonly<{
+  id: string
+  label: string
+  value: number | null | undefined
+  min: number
+  max: number
+  placeholder: string
+  onChange: (v: number | null) => void
+}>) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const inRange = (v: number | null) => v !== null && v >= min && v <= max
+  const invalid = !!draft && !inRange(parseClock(draft))
+  return (
+    <div className="space-y-1">
+      <Label htmlFor={id}>{label}</Label>
+      <Input
+        id={id}
+        placeholder={placeholder}
+        aria-invalid={invalid}
+        className={invalid ? "ring-2 ring-destructive" : undefined}
+        value={draft ?? (value ? formatClock(value) : "")}
+        onChange={(e) => {
+          const text = e.target.value
+          setDraft(text)
+          const seconds = parseClock(text)
+          if (!text.trim() || inRange(seconds)) onChange(seconds)
+        }}
+        onBlur={() => !invalid && setDraft(null)}
+      />
+    </div>
+  )
 }
 
 export default function SettingsPage() {
@@ -93,6 +139,9 @@ export default function SettingsPage() {
     heightCm: null,
     maxHeartRate: null,
     ftpWatts: null,
+    thresholdHeartRate: null,
+    thresholdPaceSecondsPerKm: null,
+    swimPaceSecondsPer100m: null,
     vo2max: null,
     goals: null,
     preferences: null,
@@ -120,6 +169,7 @@ export default function SettingsPage() {
     mutationFn: () => api.put("/settings/profile", profileForm),
     onSuccess: () => {
       flashProfileSaved()
+      refreshData(qc)
       qc.invalidateQueries({ queryKey: ["profile"] })
       qc.invalidateQueries({ queryKey: ["recap"] })
     },
@@ -374,6 +424,42 @@ export default function SettingsPage() {
                 }
               />
             </div>
+            <div className="space-y-1">
+              <Label htmlFor="threshold-hr">{t.settings.thresholdHr}</Label>
+              <Input
+                id="threshold-hr"
+                type="number"
+                step="1"
+                min="80"
+                max="230"
+                placeholder="168"
+                value={profileForm.thresholdHeartRate ?? ""}
+                onChange={(e) =>
+                  setProfileForm((p) => ({
+                    ...p,
+                    thresholdHeartRate: e.target.value ? Number(e.target.value) : null,
+                  }))
+                }
+              />
+            </div>
+            <PaceField
+              id="run-pace"
+              label={t.settings.runPace}
+              value={profileForm.thresholdPaceSecondsPerKm}
+              min={150}
+              max={900}
+              placeholder="4:45"
+              onChange={(v) => setProfileForm((p) => ({ ...p, thresholdPaceSecondsPerKm: v }))}
+            />
+            <PaceField
+              id="swim-pace"
+              label={t.settings.swimPace}
+              value={profileForm.swimPaceSecondsPer100m}
+              min={50}
+              max={300}
+              placeholder="1:55"
+              onChange={(v) => setProfileForm((p) => ({ ...p, swimPaceSecondsPer100m: v }))}
+            />
             <div className="space-y-1 col-span-2">
               <Label htmlFor="goals">{t.settings.goals}</Label>
               <Textarea

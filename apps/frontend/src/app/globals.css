@@ -43,6 +43,10 @@
     --chart-distance: 175 70% 38%;
     --chart-duration: 239 84% 60%;
     --chart-hr: 340 82% 52%;
+    /* Sports: checked for colour-blind separation on the card colour. */
+    --sport-run: 159 73% 40%;
+    --sport-ride: 18 82% 56%;
+    --sport-swim: 212 68% 50%;
   }
 
   .dark {
@@ -84,6 +88,9 @@
     --chart-distance: 175 65% 50%;
     --chart-duration: 239 90% 74%;
     --chart-hr: 340 85% 64%;
+    --sport-run: 171 100% 33%;
+    --sport-ride: 20 80% 52%;
+    --sport-swim: 211 84% 56%;
   }
 
   * {

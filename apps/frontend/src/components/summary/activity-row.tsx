@@ -1,7 +1,7 @@
 "use client"
 
 import { useI18n } from "@/lib/i18n/client"
-import { Activity, Bike, Dumbbell, Footprints, MonitorPlay, Waves } from "lucide-react"
+import { Activity, Bike, Dumbbell, Footprints, Medal, MonitorPlay, Waves } from "lucide-react"
 import Link from "next/link"
 
 export interface ActivityItem {
@@ -22,11 +22,13 @@ const ICONS = {
   run: Footprints,
   weighttraining: Dumbbell,
   swim: Waves,
+  triathlon: Medal,
 } as const
 
 const TINTS: Record<string, string> = {
   ride: "bg-orange-500/15 text-orange-600 dark:text-orange-400",
   run: "bg-green-500/15 text-green-600 dark:text-green-400",
+  triathlon: "bg-rose-500/15 text-rose-600 dark:text-rose-400",
   swim: "bg-sky-500/15 text-sky-600 dark:text-sky-400",
   weighttraining: "bg-purple-500/15 text-purple-600 dark:text-purple-400",
   virtualride: "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400",
@@ -43,6 +45,17 @@ function formatPace(secPerKm: number): string {
   return `${m}:${String(Math.round(secPerKm % 60)).padStart(2, "0")} /km`
 }
 
+export function SportIcon({ sport }: Readonly<{ sport: string }>) {
+  const Icon = ICONS[sport as keyof typeof ICONS] ?? Activity
+  return (
+    <span
+      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${TINTS[sport] ?? "bg-muted text-muted-foreground"}`}
+    >
+      <Icon className="h-5 w-5" />
+    </span>
+  )
+}
+
 // `wide` adds Elevation and Pace columns from lg up (Activities list only).
 export function ActivityRow({
   activity: a,
@@ -50,14 +63,10 @@ export function ActivityRow({
 }: Readonly<{ activity: ActivityItem; wide?: boolean }>) {
   const { t, locale } = useI18n()
   const sport = a.sportType.toLowerCase()
-  const Icon = ICONS[sport as keyof typeof ICONS] ?? Activity
-  const tint = TINTS[sport] ?? "bg-muted text-muted-foreground"
   const date = new Date(a.startDate).toLocaleDateString(locale, { day: "numeric", month: "short" })
   return (
     <Link href={`/activities/${a.id}`} className="flex items-center gap-3 py-2.5">
-      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tint}`}>
-        <Icon className="h-5 w-5" />
-      </span>
+      <SportIcon sport={sport} />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-semibold">
           {a.name ?? (t.sports as Record<string, string>)[sport] ?? a.sportType}

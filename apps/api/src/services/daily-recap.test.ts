@@ -1,3 +1,4 @@
+import type { Overview } from "@fitcoach/shared"
 import { describe, expect, it, vi } from "vitest"
 import type { Activity, DailyWellness, UserProfile } from "../db/schema.js"
 import {
@@ -8,7 +9,6 @@ import {
   streamAndSaveRecap,
 } from "./daily-recap.js"
 import { mapWellnessDay } from "./garmin/mappers.js"
-import type { Overview } from "./plan/plan.js"
 import { settledWellness } from "./wellness.js"
 
 function makeActivity(overrides: Partial<Activity> = {}): Activity {

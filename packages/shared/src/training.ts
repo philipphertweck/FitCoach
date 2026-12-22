@@ -50,8 +50,17 @@ export const AvailabilitySchema = z
   .length(7)
   .refine((a) => a.filter((m) => m >= 20).length >= 2, "At least two training days")
 
+/** One line of plain text: names come from files and web pages and end up in prompts. */
+const oneLine = z
+  .string()
+  .max(1000)
+  .transform((s) => s.replace(/[\p{C}\s]+/gu, " ").trim())
+  .pipe(z.string().max(200))
+
+const MAX_PLAN_DAYS = 730
+
 export const PlanEventSchema = z.object({
-  name: z.string().trim().min(1).max(200),
+  name: oneLine.pipe(z.string().min(1)),
   sport: EventSportSchema,
   date: z.iso.date(),
   distanceKm: z.number().positive().max(2000).nullable(),
@@ -71,6 +80,10 @@ export const CreatePlanSchema = z
   })
   .refine((p) => (p.goal === "event") === (p.event !== null), "Event and goal do not match")
   .refine((p) => !p.event || p.event.date > p.date, "Event must be in the future")
+  .refine(
+    (p) => !p.event || Date.parse(p.event.date) - Date.parse(p.date) <= MAX_PLAN_DAYS * 86_400_000,
+    "Event must be within two years"
+  )
   .refine(
     (p) =>
       !p.event ||
@@ -134,8 +147,56 @@ export type PlanWeek = {
   minutes: number
 }
 
+export type DayChanges = Record<string, { minutes: number; easy: boolean }>
+
+export type PlanView = {
+  sport: PlanSport
+  goal: PlanGoal
+  level: PlanLevel
+  availability: number[]
+  event: PlanEvent | null
+  dayChanges: DayChanges
+  startDate: string
+  workouts: PlanWorkout[]
+  weeks: PlanWeek[]
+}
+
+export type TrainingLoad = { atl: number; ctl: number; tsb: number }
+export type Overview = {
+  readiness: Readiness
+  load: TrainingLoad | null
+  plan: PlanView | null
+}
+
+type Threshold = { value: number; source: "profile" | "estimated" } | null
+type PowerPoint = { seconds: number; watts: number | null }
+type EfficiencyPoint = { month: string; value: number; sessions: number }
+export type Analysis = {
+  thresholds: {
+    maxHeartRate: Threshold
+    restingHeartRate: number
+    /** Heart rate at threshold. */
+    thresholdHeartRate: Threshold
+    ftp: Threshold
+    /** Run threshold pace, s/km. */
+    runPace: Threshold
+    /** Critical swim speed as pace, s/100 m. */
+    swimPace: Threshold
+  }
+  weightKg: number | null
+  series: (TrainingLoad & { date: string; load: number })[]
+  /** Average weekly change in fitness over four weeks. */
+  ramp: number | null
+  /** Hours per sport and total load per Monday week. */
+  weeks: { start: string; load: number; run: number; ride: number; swim: number; other: number }[]
+  distribution: { low: number; moderate: number; high: number; hours: number } | null
+  power: { recent: PowerPoint[]; year: PowerPoint[] }
+  predictions: { meters: number; seconds: number }[]
+  efficiency: { run: EfficiencyPoint[]; ride: EfficiencyPoint[] }
+}
+
 export const EventInputSchema = PlanEventSchema.extend({
-  location: z.string().trim().max(200).nullable(),
+  location: oneLine.nullable(),
   url: z
     .url({ protocol: /^https?$/ })
     .max(1000)

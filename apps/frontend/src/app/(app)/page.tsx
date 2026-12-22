@@ -7,6 +7,9 @@ import { FormScale, formLabel } from "@/components/summary/form-scale"
 import { MetricTile } from "@/components/summary/metric-tile"
 import { RecoveryTiles, type WellnessData } from "@/components/summary/recovery-tiles"
 import { WellnessDetail } from "@/components/summary/wellness-detail"
+import { FitnessChart } from "@/components/training/charts"
+import { TodayCard } from "@/components/training/today-card"
+import { useAnalysis } from "@/components/trends/analysis"
 import { Card, MetricLabel } from "@/components/ui/card"
 import { api } from "@/lib/api"
 import { syncNow, useGarminSync } from "@/lib/garmin"
@@ -49,6 +52,8 @@ export default function HomePage() {
     queryFn: () => api.get("/activities/stats"),
   })
 
+  const { data: analysis } = useAnalysis()
+
   const { data: recentData } = useQuery<{ items: ActivityItem[]; total: number }>({
     queryKey: ["recent-activities"],
     queryFn: () => api.get("/activities?limit=5"),
@@ -76,6 +81,7 @@ export default function HomePage() {
           )
         }
       />
+      <TodayCard enabled={settled} />
       {settled && status && !status.connected ? (
         <Link href="/settings" className="block">
           <Card className="text-sm font-medium">{t.home.connectGarmin}</Card>
@@ -111,6 +117,17 @@ export default function HomePage() {
             enabled={settled && !!status && status.status !== "importing"}
             importing={importing}
           />
+          {analysis && analysis.series.length > 6 && (
+            <Card data-testid="home-fitness">
+              <div className="flex items-center justify-between pb-2">
+                <h2 className="font-semibold">{t.analysis.fitness}</h2>
+                <Link href="/trends" className="text-sm text-primary">
+                  {t.home.showAll}
+                </Link>
+              </div>
+              <FitnessChart series={analysis.series.slice(-90)} t={t} locale={locale} />
+            </Card>
+          )}
           <Card>
             <div className="flex items-center justify-between pb-1">
               <h2 className="font-semibold">{t.home.recent}</h2>

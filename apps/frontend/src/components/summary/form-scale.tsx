@@ -2,12 +2,12 @@ import type { Dict } from "@/lib/i18n"
 
 export function formLabel(tsb: number, t: Dict) {
   if (tsb > 5) return t.home.formFresh
-  if (tsb < -10) return t.home.formFatigued
+  if (tsb < -25) return t.home.formFatigued
   return t.home.formBalanced
 }
 
 export function FormScale({ tsb }: Readonly<{ tsb: number }>) {
-  const pos = Math.min(1, Math.max(0, (tsb + 30) / 60)) * 100
+  const pos = Math.min(1, Math.max(0, (tsb + 50) / 100)) * 100
   return (
     <div className="relative h-2 rounded-full bg-[linear-gradient(to_right,hsl(var(--destructive)),#ffcc00,hsl(var(--metric-form)),hsl(var(--metric-fitness)))]">
       <div

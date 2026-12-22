@@ -1,22 +1,22 @@
 import { MOCK_ACTIVITY, expect, mockGet, test } from "./fixtures"
 
 test.describe("Navigation", () => {
-  test("laptop: glass capsule at top with all five links", async ({ authedPage }) => {
+  test("laptop: glass capsule at top with all six links", async ({ authedPage }) => {
     await authedPage.setViewportSize({ width: 1280, height: 800 })
     await authedPage.goto("/")
     const nav = authedPage.getByRole("navigation", { name: "Main" })
-    for (const name of ["Home", "Coach", "Activities", "Trends", "Settings"]) {
+    for (const name of ["Home", "Plan", "Coach", "Activities", "Trends", "Settings"]) {
       await expect(nav.getByRole("link", { name })).toBeVisible()
     }
     const box = await nav.boundingBox()
     expect((box?.y ?? 9999) + (box?.height ?? 0)).toBeLessThan(400)
   })
 
-  test("phone: four tabs in the bottom quarter, no Settings tab", async ({ authedPage }) => {
+  test("phone: five tabs in the bottom quarter, no Settings tab", async ({ authedPage }) => {
     await authedPage.setViewportSize({ width: 390, height: 844 })
     await authedPage.goto("/")
     const nav = authedPage.getByRole("navigation", { name: "Main" })
-    for (const name of ["Home", "Coach", "Activities", "Trends"]) {
+    for (const name of ["Home", "Plan", "Coach", "Activities", "Trends"]) {
       await expect(nav.getByRole("link", { name })).toBeVisible()
     }
     await expect(nav.getByRole("link", { name: "Settings" })).toBeHidden()
