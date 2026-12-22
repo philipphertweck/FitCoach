@@ -1,0 +1,205 @@
+import { z } from "zod"
+import type { GuidelineSource } from "./wellness"
+
+export const PlanSportSchema = z.enum(["run", "ride", "run_ride", "triathlon"])
+export type PlanSport = z.infer<typeof PlanSportSchema>
+
+export const EventSportSchema = z.enum(["run", "ride", "triathlon"])
+export type EventSport = z.infer<typeof EventSportSchema>
+
+export type Discipline = "run" | "ride" | "swim"
+/** "triathlon" = more than one discipline: a brick session or the race itself. */
+export type WorkoutSport = Discipline | "triathlon"
+
+export const PlanGoalSchema = z.enum(["event", "base", "faster", "comeback", "maintain"])
+export type PlanGoal = z.infer<typeof PlanGoalSchema>
+
+export const PlanLevelSchema = z.enum(["recreational", "competitive"])
+export type PlanLevel = z.infer<typeof PlanLevelSchema>
+
+export const PhaseSchema = z.enum(["base", "build", "peak", "taper", "race", "recovery"])
+export type Phase = z.infer<typeof PhaseSchema>
+
+export const WorkoutTypeSchema = z.enum([
+  "recovery",
+  "endurance",
+  "long",
+  "tempo",
+  "threshold",
+  "vo2",
+  "race_pace",
+  "brick",
+  "event",
+])
+export type WorkoutType = z.infer<typeof WorkoutTypeSchema>
+
+/** Why the engine changed or shaped a workout; the UI explains each one. */
+export const PlanReasonSchema = z.enum([
+  "recovery_week",
+  "taper",
+  "low_readiness",
+  "day_changed",
+  "run_cap",
+])
+export type PlanReason = z.infer<typeof PlanReasonSchema>
+
+const minutes = z.number().int().min(0).max(600)
+/** Minutes available per weekday, Monday first. */
+export const AvailabilitySchema = z
+  .array(minutes)
+  .length(7)
+  .refine((a) => a.filter((m) => m >= 20).length >= 2, "At least two training days")
+
+export const PlanEventSchema = z.object({
+  name: z.string().trim().min(1).max(200),
+  sport: EventSportSchema,
+  date: z.iso.date(),
+  distanceKm: z.number().positive().max(2000).nullable(),
+  elevationM: z.number().min(0).max(50_000).nullable(),
+})
+export type PlanEvent = z.infer<typeof PlanEventSchema>
+
+export const CreatePlanSchema = z
+  .object({
+    sport: PlanSportSchema,
+    goal: PlanGoalSchema,
+    level: PlanLevelSchema,
+    availability: AvailabilitySchema,
+    event: PlanEventSchema.nullable(),
+    /** Browser-local today. */
+    date: z.iso.date(),
+  })
+  .refine((p) => (p.goal === "event") === (p.event !== null), "Event and goal do not match")
+  .refine((p) => !p.event || p.event.date > p.date, "Event must be in the future")
+  .refine(
+    (p) =>
+      !p.event ||
+      p.sport === p.event.sport ||
+      (p.sport === "run_ride" && p.event.sport !== "triathlon"),
+    "Event sport does not match the plan"
+  )
+export type CreatePlan = z.infer<typeof CreatePlanSchema>
+
+export const DayChangeSchema = z.object({
+  day: z.iso.date(),
+  /** null = back to the weekly default */
+  minutes: minutes.nullable(),
+  easy: z.boolean().default(false),
+  date: z.iso.date(),
+})
+export type DayChange = z.infer<typeof DayChangeSchema>
+
+export type Target = { low: number; high: number }
+export type Step = {
+  kind: "warmup" | "work" | "rest" | "steady" | "cooldown"
+  minutes: number
+  /** 1–5; 3 = tempo, 4 = threshold, 5 = VO2max */
+  zone: number
+  /** Set on every step of a repeated block. */
+  repeat?: number
+  discipline?: Discipline
+  power?: Target
+  /** seconds per km (run) or per 100 m (swim); low = faster */
+  pace?: Target
+  heartRate?: Target
+}
+
+export type PlanWorkout = {
+  id: string
+  date: string
+  sport: WorkoutSport
+  type: WorkoutType
+  minutes: number
+  load: number
+  phase: Phase
+  reason: PlanReason | null
+  status: "planned" | "done" | "missed"
+  rating: number | null
+  steps: Step[]
+}
+
+export type ReadinessLevel = "good" | "moderate" | "low" | "unknown"
+export type ReadinessSignal = {
+  key: "hrv" | "rhr" | "sleep" | "form"
+  ok: boolean
+  value: number
+}
+export type Readiness = { level: ReadinessLevel; signals: ReadinessSignal[] }
+
+export type PlanWeek = {
+  start: string
+  phase: Phase
+  recovery: boolean
+  load: number
+  minutes: number
+}
+
+export const EventInputSchema = PlanEventSchema.extend({
+  location: z.string().trim().max(200).nullable(),
+  url: z
+    .url({ protocol: /^https?$/ })
+    .max(1000)
+    .nullable(),
+})
+export type EventInput = z.infer<typeof EventInputSchema>
+
+export type RaceEvent = EventInput & {
+  id: string
+  country: string | null
+  /** false = date expected but not verified on the organiser's page */
+  confirmed: boolean
+  own: boolean
+}
+
+const doi = (id: string) => `https://doi.org/${id}`
+
+/** Evidence behind the planning rules; DOIs checked against Crossref 2026-12-22. */
+export const TRAINING_SOURCES = {
+  intensity: {
+    label: "Rosenblat et al. 2025, Sports Med",
+    title:
+      "Which training intensity distribution intervention will produce the greatest improvements in maximal oxygen uptake and time-trial performance in endurance athletes? (network meta-analysis)",
+    url: doi("10.1007/s40279-024-02149-3"),
+  },
+  intervals: {
+    label: "Rosenblat et al. 2020, Sports Med",
+    title:
+      "Effect of high-intensity interval training versus sprint interval training on time-trial performance",
+    url: doi("10.1007/s40279-020-01264-1"),
+  },
+  taper: {
+    label: "Wang et al. 2023, PLOS ONE",
+    title:
+      "Effects of tapering on performance in endurance athletes: a systematic review and meta-analysis",
+    url: doi("10.1371/journal.pone.0282838"),
+  },
+  runSpike: {
+    label: "Schuster Brandt Frandsen et al. 2025, Br J Sports Med",
+    title:
+      "How much running is too much? Identifying high-risk running sessions in a 5200-person cohort study",
+    url: doi("10.1136/bjsports-2024-109380"),
+  },
+  recovery: {
+    label: "Nuuttila et al. 2022, Med Sci Sports Exerc",
+    title:
+      "Individualized endurance training based on recovery and training status in recreational runners",
+    url: doi("10.1249/MSS.0000000000002968"),
+  },
+  hrv: {
+    label: "Düking et al. 2021, J Sci Med Sport",
+    title:
+      "Monitoring and adapting endurance training on the basis of heart rate variability (meta-analysis)",
+    url: doi("10.1016/j.jsams.2021.04.012"),
+  },
+  ftp: {
+    label: "Jeffries et al. 2021, J Strength Cond Res",
+    title: "Functional threshold power is not equivalent to lactate parameters in trained cyclists",
+    url: doi("10.1519/jsc.0000000000003203"),
+  },
+  model: {
+    label: "Hellard et al. 2006, J Sports Sci",
+    title: "Assessing the limitations of the Banister model in monitoring training",
+    url: doi("10.1080/02640410500244697"),
+  },
+} satisfies Record<string, GuidelineSource>
+export type TrainingSource = keyof typeof TRAINING_SOURCES

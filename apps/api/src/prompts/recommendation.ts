@@ -2,13 +2,13 @@ import type { Lang } from "@fitcoach/shared"
 import { desc, eq } from "drizzle-orm"
 import type { DB } from "../db/index.js"
 import { type Activity, chatHistory } from "../db/schema.js"
-import { calculateTrainingLoad } from "../services/atl-ctl.js"
 import { loadRecapInputs, recapWindowStart } from "../services/daily-recap.js"
 import {
   formatDistance,
   formatDuration,
   formatFormLabel,
   formatPace,
+  formatPlanSection,
   formatProfileSection,
   formatRecoverySection,
 } from "./_format.js"
@@ -43,21 +43,22 @@ export async function buildRecommendationPrompt(
 ): Promise<string> {
   const fourteenDaysAgo = recapWindowStart(date, 14)
 
-  const [{ activities: allActivities, profile, wellness }, recentChat] = await Promise.all([
-    inputs ?? loadRecapInputs(db, userId, date),
-    db
-      .select()
-      .from(chatHistory)
-      .where(eq(chatHistory.userId, userId))
-      .orderBy(desc(chatHistory.createdAt))
-      .limit(3),
-  ])
+  const [{ activities: allActivities, profile, wellness, overview }, recentChat] =
+    await Promise.all([
+      inputs ?? loadRecapInputs(db, userId, date),
+      db
+        .select()
+        .from(chatHistory)
+        .where(eq(chatHistory.userId, userId))
+        .orderBy(desc(chatHistory.createdAt))
+        .limit(3),
+    ])
   const recentActivities = allActivities
     .filter((a) => a.startDate >= fourteenDaysAgo)
     .sort((a, b) => b.startDate.getTime() - a.startDate.getTime())
     .slice(0, 20)
 
-  const load = calculateTrainingLoad(allActivities)
+  const load = overview.load ?? { atl: 0, ctl: 0, tsb: 0 }
 
   const lines: string[] = [
     "# Athlete Training Context",
@@ -66,11 +67,12 @@ export async function buildRecommendationPrompt(
     "",
     ...formatProfileSection(profile),
     ...formatRecoverySection(wellness, date),
-    "## Training Load (TRIMP-based)",
+    "## Training Load (100 = one hour at threshold)",
     `- ATL (Acute / 7-day): ${load.atl}`,
     `- CTL (Chronic / 42-day): ${load.ctl}`,
     `- TSB (Form = CTL - ATL): ${load.tsb} ${formatFormLabel(load.tsb)}`,
     "",
+    ...formatPlanSection(overview.plan, date, 1),
     "## Last 14 Days Activities",
   ]
 

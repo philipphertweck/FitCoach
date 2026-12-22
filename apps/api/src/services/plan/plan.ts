@@ -1,0 +1,307 @@
+import { createHash } from "node:crypto"
+import type {
+  CreatePlan,
+  DayChange,
+  PlanEvent,
+  PlanWeek,
+  PlanWorkout,
+  Readiness,
+} from "@fitcoach/shared"
+import { and, asc, eq, gt, gte } from "drizzle-orm"
+import type { DB } from "../../db/index.js"
+import {
+  type PlannedWorkout,
+  type TrainingPlan,
+  plannedWorkouts,
+  trainingPlans,
+} from "../../db/schema.js"
+import {
+  type Athlete,
+  type Session,
+  type Thresholds,
+  loadAthlete,
+  riegel,
+  shiftDate,
+} from "../athlete.js"
+import { assessReadiness } from "../readiness.js"
+import { type LoadDay, loadSeries, sessionLoad } from "../training-load.js"
+import { loadWellness } from "../wellness.js"
+import { type DraftWorkout, type EngineInput, buildPlan, mondayOf, outline } from "./engine.js"
+import { HARD, easyRunPace, withTargets } from "./workouts.js"
+
+/** Expected race duration; without data a cautious middle value. */
+export function eventHours(event: PlanEvent | null, t: Thresholds): number {
+  if (!event) return 2
+  const km = event.distanceKm
+  if (!km) return 3
+  const climb = (event.elevationM ?? 0) / 1000
+  if (event.sport === "run") {
+    const hour = 3_600_000 / (t.runPace?.value ?? 330)
+    return riegel(3600, hour, km * 1000) / 3600 + climb * 0.15
+  }
+  if (event.sport === "ride") return km / 28 + climb * 0.35
+  return km / 19
+}
+
+/** Hard = threshold-like average load, or at least 10 minutes in heart-rate zones 4–5. */
+export function wasHard(s: Session, load: number): boolean {
+  if (s.seconds >= 1200 && load / (s.seconds / 3600) >= 78) return true
+  return s.hrZones !== null && s.hrZones[3] + s.hrZones[4] >= 600
+}
+
+const fits = (w: { sport: string }, s: Session) =>
+  w.sport === "triathlon" ? ["run", "ride", "swim"].includes(s.sport) : s.sport === w.sport
+
+const isDone = (w: { sport: string; date: string }, sessions: Session[]) =>
+  sessions.some((s) => s.date === w.date && s.seconds >= 600 && fits(w, s))
+
+/** Ratings of the last five rated workouts shift the load by at most ±10 %. */
+export function feedbackFactor(ratings: number[]): number {
+  if (ratings.length === 0) return 1
+  const mean = ratings.reduce((a, b) => a + b, 0) / ratings.length
+  return Math.round((1 - (mean - 2) * 0.1) * 100) / 100
+}
+
+/** Longest single run allowed: 10 % over the longest of the last 30 days (Frandsen 2025). */
+export function runCapMinutes(sessions: Session[], date: string, t: Thresholds): number {
+  const from = shiftDate(date, -30)
+  const runs = sessions.filter((s) => s.sport === "run" && s.date >= from)
+  if (runs.length === 0) return 30
+  const km = Math.max(...runs.map((s) => s.meters)) / 1000
+  if (t.runPace && km > 0) return (km * 1.1 * easyRunPace(t.runPace.value)) / 60
+  return (Math.max(...runs.map((s) => s.seconds)) / 60) * 1.1
+}
+
+export function engineInput(opts: {
+  plan: TrainingPlan
+  athlete: Athlete
+  series: LoadDay[]
+  stored: PlannedWorkout[]
+  readiness: Readiness
+  today: string
+}): EngineInput {
+  const { plan, athlete, series, stored, readiness, today } = opts
+  const { sessions, thresholds } = athlete
+  const female = athlete.profile?.sex === "female"
+  const monday = mondayOf(today)
+  const loadOf = (s: Session) => sessionLoad(s, thresholds, female)
+  const before = series.filter((d) => d.date < monday && d.date >= shiftDate(monday, -21))
+  const recent = sessions.filter((s) => s.date >= shiftDate(today, -6))
+  const hard = new Set(recent.filter((s) => wasHard(s, loadOf(s))).map((s) => s.date))
+  for (const w of stored)
+    if (HARD.has(w.type) && w.date >= shiftDate(today, -6) && isDone(w, sessions)) hard.add(w.date)
+  const todays = stored.find((w) => w.date === today)
+  const trainedToday = sessions.filter((s) => s.date === today)
+  const rated = stored.filter((w) => w.rating != null).slice(-5)
+  return {
+    sport: plan.sport,
+    goal: plan.goal,
+    level: plan.level,
+    availability: plan.availability,
+    event: plan.event,
+    dayChanges: plan.dayChanges,
+    startDate: plan.startDate,
+    today,
+    fitness: Math.max(0, ...(before.length ? before : series.slice(-1)).map((d) => d.ctl)),
+    readiness: readiness.level,
+    doneLoad: sessions.filter((s) => s.date >= monday).reduce((sum, s) => sum + loadOf(s), 0),
+    doneToday:
+      (todays !== undefined && isDone(todays, sessions)) ||
+      trainedToday.reduce((sum, s) => sum + loadOf(s), 0) >= 25,
+    hardDates: [...hard].sort((a, b) => a.localeCompare(b)),
+    runCap: runCapMinutes(sessions, today, thresholds),
+    feedback: feedbackFactor(rated.map((w) => w.rating as number)),
+    eventHours: eventHours(plan.event, thresholds),
+  }
+}
+
+const hashOf = (today: string, drafts: DraftWorkout[]) =>
+  createHash("sha256")
+    .update(JSON.stringify([today, drafts]))
+    .digest("hex")
+
+/** Replaces everything not yet trained with the new plan; past days stay as history. */
+async function saveBuild(
+  db: DB,
+  userId: string,
+  today: string,
+  doneToday: boolean,
+  drafts: DraftWorkout[]
+): Promise<void> {
+  const buildHash = hashOf(today, drafts)
+  await db.transaction(async (tx) => {
+    // Row lock: Home and Plan load in parallel and must not both rebuild.
+    const [plan] = await tx
+      .select({ builtFor: trainingPlans.builtFor, buildHash: trainingPlans.buildHash })
+      .from(trainingPlans)
+      .where(eq(trainingPlans.userId, userId))
+      .for("update")
+    if (!plan || plan.buildHash === buildHash || (plan.builtFor ?? "") > today) return
+    const mine = eq(plannedWorkouts.userId, userId)
+    await tx
+      .delete(plannedWorkouts)
+      .where(
+        and(mine, doneToday ? gt(plannedWorkouts.date, today) : gte(plannedWorkouts.date, today))
+      )
+    if (drafts.length)
+      await tx.insert(plannedWorkouts).values(drafts.map((d) => ({ ...d, userId })))
+    await tx
+      .update(trainingPlans)
+      .set({ builtFor: today, buildHash })
+      .where(eq(trainingPlans.userId, userId))
+  })
+}
+
+export type PlanView = {
+  sport: TrainingPlan["sport"]
+  goal: TrainingPlan["goal"]
+  level: TrainingPlan["level"]
+  availability: number[]
+  event: PlanEvent | null
+  startDate: string
+  workouts: PlanWorkout[]
+  weeks: PlanWeek[]
+}
+export type Overview = {
+  readiness: Readiness
+  load: { atl: number; ctl: number; tsb: number } | null
+  plan: PlanView | null
+}
+
+const storedWorkouts = (db: DB, userId: string) =>
+  db
+    .select()
+    .from(plannedWorkouts)
+    .where(eq(plannedWorkouts.userId, userId))
+    .orderBy(asc(plannedWorkouts.date))
+
+const DAY = 86_400_000
+/** The browser sends its local date; anything beyond time-zone distance must not touch the plan. */
+export const isNow = (date: string) =>
+  Math.abs(Date.parse(`${date}T12:00:00Z`) - Date.now()) < 1.75 * DAY
+
+/** Load and planned load of the weeks before this one, for the plan timeline. */
+function pastWeeks(
+  plan: TrainingPlan,
+  hours: number,
+  series: LoadDay[],
+  today: string
+): PlanWeek[] {
+  const monday = mondayOf(today)
+  return outline({ ...plan, eventHours: hours }, monday)
+    .filter((w) => w.start < monday)
+    .map((w) => {
+      const end = shiftDate(w.start, 7)
+      const load = series
+        .filter((d) => d.date >= w.start && d.date < end)
+        .reduce((s, d) => s + d.load, 0)
+      return { start: w.start, phase: w.phase, recovery: w.recovery, load, minutes: 0 }
+    })
+}
+
+/**
+ * Today's readiness, load and plan. Re-plans on the way: new activities, last night's recovery,
+ * changed days and ratings all flow in, without any Claude call.
+ */
+export async function loadOverview(db: DB, userId: string, today: string): Promise<Overview> {
+  const [athlete, wellness, [plan]] = await Promise.all([
+    loadAthlete(db, userId, today),
+    loadWellness(db, userId, today, 61),
+    db.select().from(trainingPlans).where(eq(trainingPlans.userId, userId)).limit(1),
+  ])
+  const series = loadSeries(athlete, today)
+  const last = series.at(-1)
+  const load = last ? { atl: last.atl, ctl: last.ctl, tsb: last.tsb } : null
+  // Yesterday's form: a session done today must not lower the readiness it was based on.
+  const readiness = assessReadiness(wellness, today, series.at(-2)?.tsb ?? null)
+  if (!plan) return { readiness, load, plan: null }
+
+  const input = engineInput({
+    plan,
+    athlete,
+    series,
+    stored: await storedWorkouts(db, userId),
+    readiness,
+    today,
+  })
+  const built = buildPlan(input)
+  if (isNow(today) && plan.buildHash !== hashOf(today, built.workouts))
+    await saveBuild(db, userId, today, input.doneToday, built.workouts)
+
+  const workouts = (await storedWorkouts(db, userId)).map((w): PlanWorkout => {
+    const missed = w.date < today ? "missed" : "planned"
+    return {
+      id: w.id,
+      date: w.date,
+      sport: w.sport,
+      type: w.type,
+      minutes: w.minutes,
+      load: w.load,
+      phase: w.phase,
+      reason: w.reason,
+      rating: w.rating,
+      status: w.date <= today && isDone(w, athlete.sessions) ? "done" : missed,
+      steps: withTargets(w.steps, w.sport, athlete.thresholds),
+    }
+  })
+  return {
+    readiness,
+    load,
+    plan: {
+      sport: plan.sport,
+      goal: plan.goal,
+      level: plan.level,
+      availability: plan.availability,
+      event: plan.event,
+      startDate: plan.startDate,
+      workouts,
+      weeks: [...pastWeeks(plan, input.eventHours, series, today), ...built.weeks],
+    },
+  }
+}
+
+/** Creates the plan; an existing one is replaced together with its workouts. */
+export async function createPlan(db: DB, userId: string, body: CreatePlan): Promise<void> {
+  const { date, ...plan } = body
+  await db.transaction(async (tx) => {
+    await tx.delete(trainingPlans).where(eq(trainingPlans.userId, userId))
+    await tx.insert(trainingPlans).values({ ...plan, userId, startDate: date })
+  })
+}
+
+export async function deletePlan(db: DB, userId: string): Promise<void> {
+  await db.delete(trainingPlans).where(eq(trainingPlans.userId, userId))
+}
+
+/** Sets or clears the time available on one day. Returns false without a plan. */
+export async function changeDay(db: DB, userId: string, change: DayChange): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [plan] = await tx
+      .select({ dayChanges: trainingPlans.dayChanges })
+      .from(trainingPlans)
+      .where(eq(trainingPlans.userId, userId))
+      .for("update")
+    if (!plan) return false
+    const { [change.day]: _old, ...rest } = plan.dayChanges
+    const dayChanges =
+      change.minutes === null
+        ? rest
+        : { ...rest, [change.day]: { minutes: change.minutes, easy: change.easy } }
+    await tx.update(trainingPlans).set({ dayChanges }).where(eq(trainingPlans.userId, userId))
+    return true
+  })
+}
+
+export async function rateWorkout(
+  db: DB,
+  userId: string,
+  id: string,
+  rating: number
+): Promise<boolean> {
+  const rows = await db
+    .update(plannedWorkouts)
+    .set({ rating })
+    .where(and(eq(plannedWorkouts.id, id), eq(plannedWorkouts.userId, userId)))
+    .returning({ id: plannedWorkouts.id })
+  return rows.length > 0
+}

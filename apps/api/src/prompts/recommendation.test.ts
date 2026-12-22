@@ -93,7 +93,11 @@ describe("buildRecommendationPrompt", () => {
       from: () => ({ where: () => ({ orderBy: () => ({ limit: async () => [] }) }) }),
     }),
   } as unknown as DB
-  const base = { activities: [], profile: null }
+  const base = {
+    activities: [],
+    profile: null,
+    overview: { readiness: { level: "unknown" as const, signals: [] }, load: null, plan: null },
+  }
 
   it("still builds without a today row", async () => {
     const p = await buildRecommendationPrompt("u", db, "2024-03-02", { ...base, wellness: [] })
@@ -117,8 +121,8 @@ describe("formatFormLabel", () => {
   it("labels TSB boundaries", () => {
     expect(formatFormLabel(5.1)).toBe("(fresh)")
     expect(formatFormLabel(5)).toBe("(moderate)")
-    expect(formatFormLabel(-10)).toBe("(moderate)")
-    expect(formatFormLabel(-10.1)).toBe("(fatigued)")
+    expect(formatFormLabel(-25)).toBe("(moderate)")
+    expect(formatFormLabel(-25.1)).toBe("(fatigued)")
   })
 })
 

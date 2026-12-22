@@ -2,12 +2,13 @@ import type { MessageParam } from "@anthropic-ai/sdk/resources/messages/messages
 import { and, desc, eq, gte } from "drizzle-orm"
 import type { DB } from "../db/index.js"
 import { activities, userProfiles } from "../db/schema.js"
-import { calculateTrainingLoad } from "../services/atl-ctl.js"
+import { loadOverview } from "../services/plan/plan.js"
 import { loadWellness, settledWellness } from "../services/wellness.js"
 import {
   formatDistance,
   formatDuration,
   formatFormLabel,
+  formatPlanSection,
   formatProfileSection,
   formatRecoverySection,
 } from "./_format.js"
@@ -21,27 +22,20 @@ export async function buildChatSystemPrompt(userId: string, db: DB): Promise<str
   const fourteenDaysAgo = new Date()
   fourteenDaysAgo.setDate(fourteenDaysAgo.getDate() - 14)
 
-  const fortyTwoDaysAgo = new Date()
-  fortyTwoDaysAgo.setDate(fortyTwoDaysAgo.getDate() - 42)
-
   const today = new Date().toISOString().slice(0, 10)
-  const [recentActivities, allActivities, profileRows, wellnessRows] = await Promise.all([
+  const [recentActivities, overview, profileRows, wellnessRows] = await Promise.all([
     db
       .select()
       .from(activities)
       .where(and(eq(activities.userId, userId), gte(activities.startDate, fourteenDaysAgo)))
       .orderBy(desc(activities.startDate))
       .limit(10),
-    db
-      .select()
-      .from(activities)
-      .where(and(eq(activities.userId, userId), gte(activities.startDate, fortyTwoDaysAgo)))
-      .orderBy(desc(activities.startDate)),
+    loadOverview(db, userId, today),
     db.select().from(userProfiles).where(eq(userProfiles.userId, userId)).limit(1),
     loadWellness(db, userId, today),
   ])
 
-  const load = calculateTrainingLoad(allActivities)
+  const load = overview.load ?? { atl: 0, ctl: 0, tsb: 0 }
   const profile = profileRows[0] ?? null
 
   const contextLines: string[] = [
@@ -52,6 +46,7 @@ export async function buildChatSystemPrompt(userId: string, db: DB): Promise<str
     "## Current Training Load",
     `- ATL: ${load.atl} | CTL: ${load.ctl} | TSB: ${load.tsb} ${formatFormLabel(load.tsb)}`,
     "",
+    ...formatPlanSection(overview.plan, today, 14),
     "## Recent Activities (last 14 days)",
   ]
 
