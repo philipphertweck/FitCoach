@@ -368,6 +368,27 @@ const originalLength = (c: WeekContext) =>
     },
   }).easyMinutes
 
+function raceDay(input: EngineInput, event: PlanEvent, zone: number): DraftWorkout {
+  const minutes = Math.round(input.eventHours * 60)
+  const steps = buildSteps({
+    type: "event",
+    sport: event.sport,
+    minutes,
+    level: input.level,
+    raceZone: input.eventHours > 5 ? 2 : zone,
+  })
+  return {
+    date: event.date,
+    sport: event.sport,
+    type: "event",
+    minutes,
+    load: stepsLoad(steps),
+    phase: "race",
+    reason: null,
+    steps,
+  }
+}
+
 function planWeek(c: WeekContext): {
   workouts: DraftWorkout[]
   hard: string[]
@@ -382,10 +403,9 @@ function planWeek(c: WeekContext): {
   const count = Math.min(maxSessions(input, w), Math.max(2, Math.ceil(c.fullTarget / 40)))
   const open = (d: Pick<Day, "date">) =>
     !current || d.date > today || (d.date === today && !input.doneToday)
-  const chosen =
-    current && !eventInWeek
-      ? pickOpenDays(input, days, count, days.filter(open))
-      : pickDays(days, Math.max(count, days.filter((d) => d.forced).length))
+  const fixed = Math.max(count, days.filter((d) => d.forced).length)
+  const anew = current && !eventInWeek
+  const chosen = anew ? pickOpenDays(input, days, count, days.filter(open)) : pickDays(days, fixed)
 
   const longDay = eventInWeek ? undefined : pickLongDay(input, w, chosen)
 
@@ -484,26 +504,7 @@ function planWeek(c: WeekContext): {
   if (current && today > w.start) x = Math.min(x, originalLength(c))
   const workouts = remaining.map((s) => draft(s, x))
 
-  if (eventInWeek && open(eventInWeek)) {
-    const minutes = Math.round(input.eventHours * 60)
-    const steps = buildSteps({
-      type: "event",
-      sport: eventInWeek.sport,
-      minutes,
-      level: input.level,
-      raceZone: input.eventHours > 5 ? 2 : raceZone,
-    })
-    workouts.push({
-      date: eventInWeek.date,
-      sport: eventInWeek.sport,
-      type: "event",
-      minutes,
-      load: stepsLoad(steps),
-      phase: "race",
-      reason: null,
-      steps,
-    })
-  }
+  if (eventInWeek && open(eventInWeek)) workouts.push(raceDay(input, eventInWeek, raceZone))
   return {
     workouts,
     hard: workouts.filter((x) => HARD.has(x.type)).map((x) => x.date),
