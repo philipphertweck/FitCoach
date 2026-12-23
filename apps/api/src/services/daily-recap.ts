@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto"
+import type { Overview } from "@fitcoach/shared"
 import { and, eq, gte } from "drizzle-orm"
 import { z } from "zod"
 import type { DB } from "../db/index.js"
@@ -11,6 +12,7 @@ import {
   userProfiles,
 } from "../db/schema.js"
 import { computeInsightHash } from "./activity-insight.js"
+import { loadOverview } from "./plan/plan.js"
 import { type RecapWellness, loadWellness, settledWellness } from "./wellness.js"
 
 /** Subset of Anthropic stream events used for the recap. */
@@ -22,6 +24,7 @@ export function computeRecapHash(input: {
   activities: Activity[]
   profile: UserProfile | null
   wellness: RecapWellness[]
+  overview: Overview
 }): string {
   const activities = [...input.activities]
     .sort((a, b) => a.id.localeCompare(b.id))
@@ -29,11 +32,13 @@ export function computeRecapHash(input: {
   const profile = input.profile
     ? (({ updatedAt: _u, userId: _id, ...rest }) => rest)(input.profile)
     : null
+  const workout = input.overview.plan?.workouts.find((w) => w.date === input.date)
   const payload = JSON.stringify({
     date: input.date,
     activities,
     profile,
     wellness: input.wellness,
+    workout: workout && [workout.sport, workout.type, workout.minutes],
   })
   return createHash("sha256").update(payload).digest("hex")
 }
@@ -72,25 +77,32 @@ export function recapWindowStart(date: string, days = 42): Date {
   return d
 }
 
-/** Activities in the 42-day window plus the profile — the inputs that drive the recap. */
+/** Activities in the 42-day window, profile, recovery, load and plan — the inputs that drive the recap. */
 export async function loadRecapInputs(
   db: DB,
   userId: string,
   date: string
-): Promise<{ activities: Activity[]; profile: UserProfile | null; wellness: RecapWellness[] }> {
+): Promise<{
+  activities: Activity[]
+  profile: UserProfile | null
+  wellness: RecapWellness[]
+  overview: Overview
+}> {
   const since = recapWindowStart(date)
-  const [acts, profileRows, wellnessRows] = await Promise.all([
+  const [acts, profileRows, wellnessRows, overview] = await Promise.all([
     db
       .select()
       .from(activities)
       .where(and(eq(activities.userId, userId), gte(activities.startDate, since))),
     db.select().from(userProfiles).where(eq(userProfiles.userId, userId)).limit(1),
     loadWellness(db, userId, date),
+    loadOverview(db, userId, date),
   ])
   return {
     activities: acts,
     profile: profileRows[0] ?? null,
     wellness: settledWellness(wellnessRows, date),
+    overview,
   }
 }
 

@@ -4,26 +4,29 @@
 
 @layer base {
   :root {
-    --background: 240 24% 96%; /* #f2f2f7 */
-    --foreground: 0 0% 0%;
+    --background: 220 20% 97%;
+    --foreground: 222 30% 10%;
     --card: 0 0% 100%;
-    --card-foreground: 0 0% 0%;
+    --card-foreground: 222 30% 10%;
     --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 0%;
-    --primary: 211 100% 50%; /* #007aff */
+    --popover-foreground: 222 30% 10%;
+    --primary: 221 83% 51%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 240 24% 94%;
-    --secondary-foreground: 0 0% 0%;
-    --muted: 240 24% 94%;
-    --muted-foreground: 240 2% 57%; /* #8e8e93 */
-    --accent: 240 24% 94%;
-    --accent-foreground: 0 0% 0%;
-    --destructive: 3 100% 59%; /* #ff3b30 */
+    --secondary: 220 18% 94%;
+    --secondary-foreground: 222 30% 10%;
+    --muted: 220 18% 94%;
+    --muted-foreground: 220 9% 42%;
+    --accent: 220 18% 94%;
+    --accent-foreground: 222 30% 10%;
+    --destructive: 3 72% 46%;
     --destructive-foreground: 0 0% 100%;
-    --border: 240 6% 83%;
-    --input: 240 6% 83%;
-    --ring: 211 100% 50%;
+    --border: 220 14% 89%;
+    --input: 220 14% 89%;
+    --ring: 221 83% 51%;
     --radius: 1rem;
+    /* Main card of the day: dark in both themes. */
+    --hero-from: 222 47% 11%;
+    --hero-to: 222 42% 20%;
     --metric-fatigue: 35 100% 50%; /* #ff9500 */
     --metric-fitness: 211 100% 50%; /* #007aff */
     --metric-form: 135 59% 49%; /* #34c759 */
@@ -43,28 +46,34 @@
     --chart-distance: 175 70% 38%;
     --chart-duration: 239 84% 60%;
     --chart-hr: 340 82% 52%;
+    /* Sports: checked for colour-blind separation on the card colour. */
+    --sport-run: 159 73% 40%;
+    --sport-ride: 18 82% 56%;
+    --sport-swim: 212 68% 50%;
   }
 
   .dark {
-    --background: 0 0% 0%;
-    --foreground: 0 0% 100%;
-    --card: 240 2% 11%; /* #1c1c1e */
-    --card-foreground: 0 0% 100%;
-    --popover: 240 2% 11%;
-    --popover-foreground: 0 0% 100%;
-    --primary: 211 100% 52%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 240 2% 17%;
+    --background: 222 24% 6%;
+    --foreground: 220 20% 96%;
+    --card: 222 18% 11%;
+    --card-foreground: 220 20% 96%;
+    --popover: 222 18% 11%;
+    --popover-foreground: 220 20% 96%;
+    --primary: 217 91% 68%;
+    --primary-foreground: 222 47% 11%;
+    --secondary: 222 14% 17%;
     --secondary-foreground: 0 0% 100%;
-    --muted: 240 2% 17%;
-    --muted-foreground: 240 2% 60%;
-    --accent: 240 2% 17%;
+    --muted: 222 14% 17%;
+    --muted-foreground: 220 9% 64%;
+    --accent: 222 14% 17%;
     --accent-foreground: 0 0% 100%;
-    --destructive: 3 100% 61%;
-    --destructive-foreground: 0 0% 100%;
-    --border: 240 3% 22%;
-    --input: 240 3% 22%;
-    --ring: 211 100% 52%;
+    --destructive: 3 100% 66%;
+    --destructive-foreground: 222 47% 11%;
+    --hero-from: 222 34% 14%;
+    --hero-to: 222 36% 21%;
+    --border: 222 12% 21%;
+    --input: 222 12% 21%;
+    --ring: 217 91% 68%;
     --metric-fatigue: 35 100% 52%;
     --metric-fitness: 211 100% 60%;
     --metric-form: 135 59% 55%;
@@ -84,6 +93,9 @@
     --chart-distance: 175 65% 50%;
     --chart-duration: 239 90% 74%;
     --chart-hr: 340 85% 64%;
+    --sport-run: 171 100% 33%;
+    --sport-ride: 20 80% 52%;
+    --sport-swim: 211 84% 56%;
   }
 
   * {
@@ -121,26 +133,27 @@
 }
 
 @layer utilities {
-  /* Floating capsule (tab bars). */
+  .hero {
+    background: linear-gradient(135deg, hsl(var(--hero-from)), hsl(var(--hero-to)));
+    color: #fff;
+  }
+  /* Only for controls that float above scrolling content, i.e. the navigation. Dense enough that the
+     labels stay readable over any content: see e2e/ui-quality.spec.ts before lowering the opacity. */
   .glass {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.28));
-    backdrop-filter: blur(18px) saturate(180%);
-    -webkit-backdrop-filter: blur(18px) saturate(180%);
-    border: 1px solid rgba(255, 255, 255, 0.7);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -1px 1px rgba(0, 0, 0, 0.04), 0 8px
-      24px rgba(0, 0, 0, 0.12);
+    background: hsl(var(--card) / 0.78);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid hsl(var(--foreground) / 0.08);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6), 0 8px 24px rgb(15 23 42 / 0.14);
     border-radius: 9999px;
   }
   .dark .glass {
-    background: linear-gradient(180deg, rgba(60, 60, 67, 0.62), rgba(28, 28, 30, 0.45));
-    border-color: rgba(255, 255, 255, 0.18);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 1px rgba(0, 0, 0, 0.3), 0 8px
-      24px rgba(0, 0, 0, 0.5);
+    border-color: hsl(var(--foreground) / 0.14);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 8px 24px rgb(0 0 0 / 0.5);
   }
   /* biome-ignore lint/correctness/noUnknownMediaFeatureName: valid CSS MQ L5, not yet in Biome's list */
   @media (prefers-reduced-transparency: reduce) {
-    .glass,
-    .dark .glass {
+    .glass {
       background: hsl(var(--card));
       backdrop-filter: none;
       -webkit-backdrop-filter: none;
@@ -151,4 +164,51 @@
 /* OSM tiles are always light; dim them in dark mode. Tile pane only, so the polyline (overlay pane) and markers keep their colours. */
 .dark .leaflet-tile-pane {
   filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9);
+}
+
+/* Range input whose filled part is as visible as a bar in a chart. */
+.slider {
+  appearance: none;
+  height: 2.5rem;
+  cursor: pointer;
+  background: transparent;
+  border-radius: 999px;
+}
+.slider:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+}
+.slider::-webkit-slider-runnable-track {
+  height: 0.75rem;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    hsl(var(--primary)) var(--fill),
+    hsl(var(--muted)) var(--fill)
+  );
+}
+.slider::-moz-range-track {
+  height: 0.75rem;
+  border-radius: 999px;
+  background: hsl(var(--muted));
+}
+.slider::-moz-range-progress {
+  height: 0.75rem;
+  border-radius: 999px;
+  background: hsl(var(--primary));
+}
+.slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-top: -0.375rem;
+  border-radius: 999px;
+  background: white;
+  border: 2px solid hsl(var(--primary));
+}
+.slider::-moz-range-thumb {
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 999px;
+  background: white;
+  border: 2px solid hsl(var(--primary));
 }

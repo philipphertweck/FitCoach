@@ -65,6 +65,10 @@ const settingsRoutes: FastifyPluginAsyncZod = async (fastify) => {
     maxHeartRate: z.number().int().positive().nullable(),
     ftpWatts: z.number().int().positive().nullable(),
     vo2max: z.number().positive().nullable(),
+    // Optional so that clients without these fields keep working and don't clear them.
+    thresholdHeartRate: z.number().int().min(80).max(230).nullish(),
+    thresholdPaceSecondsPerKm: z.number().int().min(150).max(900).nullish(),
+    swimPaceSecondsPer100m: z.number().int().min(50).max(300).nullish(),
     goals: z.string().max(1000).nullable(),
     preferences: z.string().max(1000).nullable(),
   })
@@ -86,6 +90,9 @@ const settingsRoutes: FastifyPluginAsyncZod = async (fastify) => {
         maxHeartRate: profile?.maxHeartRate ?? null,
         ftpWatts: profile?.ftpWatts ?? null,
         vo2max: profile?.vo2max ?? null,
+        thresholdHeartRate: profile?.thresholdHeartRate ?? null,
+        thresholdPaceSecondsPerKm: profile?.thresholdPaceSecondsPerKm ?? null,
+        swimPaceSecondsPer100m: profile?.swimPaceSecondsPer100m ?? null,
         goals: profile?.goals ?? null,
         preferences: profile?.preferences ?? null,
       }

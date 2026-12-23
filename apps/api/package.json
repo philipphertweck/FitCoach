@@ -11,6 +11,7 @@
     "build": "tsup src/index.ts src/migrate.ts --format esm --out-dir dist",
     "test": "vitest run",
     "purge-legacy-data": "tsx scripts/purge-legacy-data.ts",
+    "race-calendar": "tsx scripts/update-race-calendar.ts",
     "garmin:probe": "tsx scripts/garmin-probe.ts",
     "test:coverage": "vitest run --coverage",
     "db:generate": "drizzle-kit generate",

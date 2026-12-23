@@ -63,8 +63,8 @@ export default function ActivitiesPage() {
       <PageHeader title={t.activities.title} subtitle={t.activities.total(data?.total ?? 0)} />
 
       {/* Filters */}
-      <Card className="space-y-3">
-        <div className="-mx-1 overflow-x-auto px-1 pb-1">
+      <Card className="space-y-3 lg:flex lg:items-center lg:justify-between lg:gap-4 lg:space-y-0">
+        <div className="-mx-1 overflow-x-auto px-1">
           <Segmented
             aria-label={t.activities.sport}
             value={sport}
@@ -88,7 +88,7 @@ export default function ActivitiesPage() {
               setPage(0)
             }}
             className="w-36 text-sm"
-            placeholder={t.activities.from}
+            aria-label={t.activities.from}
           />
           <span className="text-muted-foreground text-sm">{t.activities.to}</span>
           <Input
@@ -99,7 +99,7 @@ export default function ActivitiesPage() {
               setPage(0)
             }}
             className="w-36 text-sm"
-            placeholder={t.activities.to}
+            aria-label={t.activities.until}
           />
           {(from || to) && (
             <Button
@@ -155,6 +155,7 @@ export default function ActivitiesPage() {
             size="sm"
             onClick={() => setPage((p) => Math.max(0, p - 1))}
             disabled={page === 0}
+            aria-label={t.activities.previous}
           >
             <ChevronLeft className="h-4 w-4" />
           </Button>
@@ -166,6 +167,7 @@ export default function ActivitiesPage() {
             size="sm"
             onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
             disabled={page >= totalPages - 1}
+            aria-label={t.activities.next}
           >
             <ChevronRight className="h-4 w-4" />
           </Button>

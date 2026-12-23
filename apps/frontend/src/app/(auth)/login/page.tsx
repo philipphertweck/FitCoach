@@ -44,7 +44,7 @@ export default function LoginPage() {
       <div className="rounded-[20px] bg-card p-8">
         {/* Logo */}
         <div className="flex flex-col items-center mb-8">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-white mb-4">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground mb-4">
             <Dumbbell className="h-7 w-7" />
           </div>
           <h1 className="text-3xl font-bold tracking-tight">{t.auth.welcomeBack}</h1>
@@ -84,8 +84,8 @@ export default function LoginPage() {
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                tabIndex={-1}
+                aria-label={showPassword ? t.auth.hidePassword : t.auth.showPassword}
+                className="absolute right-0 top-0 flex h-10 w-10 items-center justify-center rounded-xl text-muted-foreground hover:text-foreground"
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>

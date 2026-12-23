@@ -4,6 +4,7 @@ import { Markdown } from "@/components/markdown"
 import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
+import { Confirm } from "@/components/ui/confirm"
 import { Textarea } from "@/components/ui/textarea"
 import { api, streamPost } from "@/lib/api"
 import { useI18n } from "@/lib/i18n/client"
@@ -75,7 +76,8 @@ export default function CoachPage() {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: bottomRef.current is a DOM ref
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" })
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches
+    bottomRef.current?.scrollIntoView({ behavior: calm ? "auto" : "smooth" })
   }, [messages, streamingMessage])
 
   const deleteSessionMutation = useMutation({
@@ -193,11 +195,11 @@ export default function CoachPage() {
       </Button>
       <div className="space-y-1 overflow-y-auto min-h-0">
         {sessions.map((session) => (
-          <div key={session.id} className="group flex min-w-0 overflow-hidden">
+          <div key={session.id} className="flex min-w-0 items-center">
             <button
               type="button"
               className={cn(
-                "flex flex-1 items-center gap-1 rounded-xl px-3 py-2 text-sm cursor-pointer transition-all min-w-0 overflow-hidden text-left",
+                "flex flex-1 items-center gap-1 rounded-xl px-3 py-2 text-sm cursor-pointer transition-colors min-w-0 overflow-hidden text-left",
                 activeSessionId === session.id
                   ? "bg-primary/10 text-primary"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -206,17 +208,19 @@ export default function CoachPage() {
             >
               <span className="min-w-0 flex-1 truncate leading-snug">{titleOf(session)}</span>
             </button>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation()
-                deleteSessionMutation.mutate(session.id)
-              }}
-              className="md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity p-1 rounded hover:text-destructive shrink-0 self-center"
-              aria-label={t.coach.deleteChat}
+            <Confirm
+              title={t.coach.deleteChatConfirm}
+              action={t.coach.deleteChat}
+              onConfirm={() => deleteSessionMutation.mutate(session.id)}
             >
-              <Trash2 className="h-3.5 w-3.5" />
-            </button>
+              <button
+                type="button"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-destructive"
+                aria-label={`${t.coach.deleteChat}: ${titleOf(session)}`}
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </Confirm>
           </div>
         ))}
       </div>
@@ -227,20 +231,25 @@ export default function CoachPage() {
     <div className="flex flex-1 min-h-0 flex-col">
       <PageHeader
         title={t.coach.title}
-        subtitle={activeSession && titleOf(activeSession).toUpperCase()}
+        subtitle={activeSession && titleOf(activeSession)}
         action={
           <>
             {messages.length > 0 && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => clearHistoryMutation.mutate()}
-                disabled={clearHistoryMutation.isPending}
-                className="text-muted-foreground hover:text-destructive"
+              <Confirm
+                title={t.coach.clearConfirm}
+                action={t.coach.clear}
+                onConfirm={() => clearHistoryMutation.mutate()}
               >
-                <Trash2 className="h-4 w-4" />
-                {t.coach.clear}
-              </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={clearHistoryMutation.isPending}
+                  className="text-muted-foreground hover:text-destructive"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  {t.coach.clear}
+                </Button>
+              </Confirm>
             )}
             <Button
               variant="secondary"
@@ -340,11 +349,16 @@ export default function CoachPage() {
                     ) : (
                       <p
                         className={cn(
-                          "text-xs mt-1.5 text-muted-foreground",
-                          msg.role === "user" ? "text-right" : ""
+                          "text-xs mt-1.5",
+                          msg.role === "user"
+                            ? "text-right text-foreground/70"
+                            : "text-muted-foreground"
                         )}
                       >
-                        {new Date(msg.createdAt).toLocaleTimeString(locale)}
+                        {new Date(msg.createdAt).toLocaleTimeString(locale, {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
                       </p>
                     )}
                   </div>
@@ -366,7 +380,7 @@ export default function CoachPage() {
                         {[0, 150, 300].map((d) => (
                           <span
                             key={d}
-                            className="animate-bounce w-1.5 h-1.5 bg-metric-coach rounded-full"
+                            className="animate-pulse w-1.5 h-1.5 bg-metric-coach rounded-full"
                             style={{ animationDelay: `${d}ms` }}
                           />
                         ))}
@@ -381,11 +395,12 @@ export default function CoachPage() {
           </div>
 
           {/* Input — column bottom; on phone the layout's bottom padding keeps it above the tab bar */}
-          <div className="glass flex shrink-0 items-end gap-2 p-1.5 mt-2">
+          <div className="mt-2 flex shrink-0 items-end gap-2 rounded-[28px] border border-border bg-card p-1.5">
             <Textarea
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
+              aria-label={t.coach.messageLabel}
               placeholder={t.coach.placeholder}
               className="min-h-[44px] max-h-[200px] resize-none rounded-3xl bg-transparent placeholder:text-muted-foreground"
               disabled={isStreaming || !activeSessionId}

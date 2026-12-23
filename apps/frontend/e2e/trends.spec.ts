@@ -46,7 +46,7 @@ test.describe("Trends", () => {
     test("renders weekly charts with delta vs previous week", async ({ authedPage }) => {
       await mockGet(authedPage, /\/activities\?limit=200/, { items: ACTIVITIES_8W, total: 3 })
       await authedPage.goto("/trends")
-      for (const t of ["Distance", "Duration", "Avg Heart Rate"]) {
+      for (const t of ["Distance", "Training time per week", "Avg Heart Rate"]) {
         await expect(authedPage.getByText(t, { exact: true }).first()).toBeVisible()
       }
       // latest week 10 km vs previous 22.5 km => −56%
@@ -92,7 +92,7 @@ test.describe("Trends", () => {
     test("shows empty state without activities", async ({ authedPage }) => {
       await mockGet(authedPage, /\/activities\?limit=200/, { items: [], total: 0 })
       await authedPage.goto("/trends")
-      await expect(authedPage.getByText("No activities yet")).toHaveCount(3)
+      await expect(authedPage.getByText("No activities yet")).toHaveCount(2)
     })
   })
 
@@ -112,7 +112,7 @@ test.describe("Trends", () => {
       await authedPage.getByRole("button", { name: "Generate report" }).click()
       // Metrics grid
       await expect(authedPage.getByText("32.5 km")).toBeVisible()
-      await expect(authedPage.getByText("195 min")).toBeVisible()
+      await expect(authedPage.getByText("3h15min")).toBeVisible()
       await expect(authedPage.getByText("144 bpm")).toBeVisible()
       await expect(authedPage.getByText("3").first()).toBeVisible()
       // Markdown summary with bold

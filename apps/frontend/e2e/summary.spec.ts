@@ -2,7 +2,7 @@ import { type Page, expect as pwExpect } from "@playwright/test"
 import { API_BASE, MOCK_ACTIVITY, expect, mockGet, mockStream, test } from "./fixtures"
 
 const STATS_FRESH = { atl: 38, ctl: 52, tsb: 14 }
-const STATS_FATIGUED = { atl: 78, ctl: 55, tsb: -23 }
+const STATS_FATIGUED = { atl: 83, ctl: 55, tsb: -28 }
 const STATS_MODERATE = { atl: 50, ctl: 55, tsb: -5 }
 
 // Same computation as localDate() in lib/utils.ts
@@ -116,7 +116,9 @@ test.describe("Summary", () => {
     test(`TSB ${stats.tsb} shows ${label}`, async ({ authedPage }) => {
       await mockGet(authedPage, "/activities/stats", stats)
       await authedPage.goto("/")
-      await expect(authedPage.getByText(label, { exact: true })).toBeVisible()
+      await expect(
+        authedPage.getByTestId("load-col").getByText(label, { exact: true })
+      ).toBeVisible()
     })
   }
 
@@ -339,7 +341,7 @@ test.describe("Summary", () => {
       await authedPage.goto("/")
       const row = authedPage.getByRole("link", { name: /Morning Run/ })
       await expect(row).toHaveAttribute("href", `/activities/${MOCK_ACTIVITY.id}`)
-      await expect(row.getByText("1:00")).toBeVisible()
+      await expect(row.getByText("1h", { exact: true })).toBeVisible()
       await row.click()
       await expect(authedPage).toHaveURL(new RegExp(`/activities/${MOCK_ACTIVITY.id}`))
     })
@@ -354,7 +356,7 @@ test.describe("Summary", () => {
       await authedPage.goto("/")
       const sleep = authedPage.getByTestId("tile-sleep")
       await expect(sleep).toContainText("82")
-      await expect(sleep).toContainText("7h 24m")
+      await expect(sleep).toContainText("7h24min")
       await expect(authedPage.getByTestId("tile-hrv")).toContainText("58")
       await expect(authedPage.getByTestId("tile-hrv")).toContainText("Balanced")
       await expect(authedPage.getByTestId("tile-battery")).toContainText("+62 charged overnight")
@@ -426,7 +428,7 @@ test.describe("Summary", () => {
       await mockGarmin(authedPage, { wellness: { today, days: [today] } })
       await authedPage.goto("/")
       const sleep = authedPage.getByTestId("tile-sleep")
-      await expect(sleep).toContainText("7h 24m")
+      await expect(sleep).toContainText("7h24min")
       await expect(sleep).not.toContainText("No data")
       await expect(sleep.locator(".bg-stage-deep")).toHaveCount(1)
     })
@@ -689,6 +691,42 @@ test.describe("Wellness detail", () => {
     )
     await authedPage.waitForTimeout(500)
     pwExpect(posts).toHaveLength(0)
+  })
+
+  test("resting HR: guideline text with several linked sources, no chart lines", async ({
+    authedPage,
+  }) => {
+    await mockDetail(authedPage)
+    await authedPage.goto("/")
+    await authedPage.getByTestId("tile-rhr").click()
+    const guide = authedPage.getByTestId("guideline")
+    await expect(guide).toContainText("General guideline")
+    await expect(guide).toContainText("50–90 bpm")
+    await expect(guide).toContainText("30 bpm")
+    await guide.getByText("Sources (6)").click()
+    const sharma = guide.getByRole("link", { name: /Sharma et al\. 2017/ })
+    await expect(sharma).toHaveAttribute("href", "https://doi.org/10.1016/j.jacc.2017.01.015")
+    await expect(sharma).toHaveAttribute("target", "_blank")
+    await expect(sharma).toHaveAttribute("rel", /noopener/)
+    await expect(authedPage.locator(".recharts-reference-line")).toHaveCount(0)
+  })
+
+  test("respiration: guideline drawn as two dashed lines", async ({ authedPage }) => {
+    await mockDetail(authedPage, {
+      history: { ...HISTORY, metric: "respiration", unit: "/min", normal: { low: 13, high: 15 } },
+    })
+    await authedPage.goto("/")
+    await authedPage.getByTestId("tile-respiration").click()
+    await expect(authedPage.getByTestId("guideline")).toContainText("11.8–19.2")
+    await expect(authedPage.locator(".recharts-reference-line")).toHaveCount(2)
+  })
+
+  test("stress: no guideline block", async ({ authedPage }) => {
+    await mockDetail(authedPage, { history: { ...HISTORY, metric: "stress", unit: "" } })
+    await authedPage.goto("/")
+    await authedPage.getByTestId("tile-stress").click()
+    await expect(authedPage.getByTestId("wellness-detail")).toContainText("Ø 30 days")
+    await expect(authedPage.getByTestId("guideline")).toHaveCount(0)
   })
 
   test("Escape closes the detail", async ({ authedPage }) => {
