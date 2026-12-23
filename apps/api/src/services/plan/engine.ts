@@ -348,7 +348,7 @@ function slotMinutes(s: Slot, x: number, runCap: number): number {
   return Math.max(MIN_CAP, to5(Math.min(wanted, s.cap)))
 }
 
-type PlannedWeek = Omit<PlanWeek, "doneMinutes">
+type PlannedWeek = Omit<PlanWeek, "doneMinutes" | "level">
 
 type WeekContext = {
   input: EngineInput
@@ -509,6 +509,17 @@ function raceDay(input: EngineInput, event: EngineEvent): DraftWorkout {
   }
 }
 
+/** Better one ride less than several short ones: drops easy rides until the others are long enough. */
+function withoutShortRides(slots: Slot[], length: (list: Slot[]) => number): Slot[] {
+  const kept = [...slots]
+  while (length(kept) < MIN_EASY_RIDE) {
+    const at = kept.findLastIndex((s) => s.type === "endurance" && !s.forced)
+    if (at < 0) break
+    kept.splice(at, 1)
+  }
+  return kept
+}
+
 function planWeek(c: WeekContext): {
   workouts: DraftWorkout[]
   hard: string[]
@@ -643,19 +654,13 @@ function planWeek(c: WeekContext): {
   const normal = slots.filter((s) => s.reason !== "easing_in").length
   const size = short ? Math.min(1, normal / count) : 1
   let x = solve(slots, c.target * size, false)
-  const remaining = slots.filter(open)
+  let remaining = slots.filter(open)
   // Did more than planned: shorten the rest. Missed something: never cram it into the remaining days.
   if (current && input.doneLoad > 0) {
     const left = Math.max(0, c.target - input.doneLoad)
-    let fit = solve(remaining, left)
-    // Better one ride less than several short ones.
-    while (input.sport === "ride" && fit < MIN_EASY_RIDE) {
-      const at = remaining.findLastIndex((s) => s.type === "endurance" && !s.forced)
-      if (at < 0) break
-      remaining.splice(at, 1)
-      fit = solve(remaining, left)
-    }
-    x = Math.min(x, fit)
+    if (input.sport === "ride")
+      remaining = withoutShortRides(remaining, (list) => solve(list, left))
+    x = Math.min(x, solve(remaining, left))
   }
   if (current && today > w.start) x = Math.min(x, originalLength(c))
   const workouts = remaining.map((s) => draft(s, x))

@@ -33,7 +33,7 @@ test.describe("Plan setup", () => {
       events: [{ name: "Berlin Marathon", date: day(80), distanceKm: 42.2 }],
       date: day(0),
     })
-    await expect(page.getByTestId("plan-timeline")).toBeVisible()
+    await expect(page.getByTestId("level-chart")).toBeVisible()
   })
 
   test("changing the sport drops an event that no longer fits", async ({ authedPage: page }) => {
@@ -49,11 +49,11 @@ test.describe("Plan setup", () => {
     await page.getByLabel("Search events").fill("alpen")
     await expect(page.getByText(/Alpen Radtour is listed under “Cycling”/)).toBeVisible()
     await page.getByText("Cycling", { exact: true }).click()
-    await expect(page.getByRole("button", { name: "Alpen Radtour: 24 h" })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Alpen Radtour: 24h" })).toBeVisible()
     await page.getByRole("button", { name: "Alpen Radtour: 240 km · 2,960 m ↑" }).click()
     await expect(page.getByTestId("picked-event")).toContainText("240 km · 2,960 m ↑")
     await page.getByRole("button", { name: "Take out of the plan: Alpen Radtour" }).click()
-    await page.getByRole("button", { name: "Alpen Radtour: 24 h" }).click()
+    await page.getByRole("button", { name: "Alpen Radtour: 24h" }).click()
     const body = await jsonBody(page, "/training/plan", "POST", () =>
       page.getByRole("button", { name: "Create plan" }).click()
     )
@@ -87,9 +87,9 @@ test.describe("Plan setup", () => {
 
   test("a template fills the week and every day can be changed", async ({ authedPage: page }) => {
     const total = page.getByTestId("week-total")
-    await expect(total).toHaveText("4.5 h a week on 4 days")
-    await page.getByRole("button", { name: "8 h", exact: true }).click()
-    await expect(total).toHaveText("8 h a week on 5 days")
+    await expect(total).toHaveText("4h30min a week on 4 days")
+    await page.getByRole("button", { name: "8h", exact: true }).click()
+    await expect(total).toHaveText("8h a week on 5 days")
     await expect(page.getByLabel("Saturday")).toHaveValue("180")
     // 15 minutes are no session: the arrow key goes straight to half an hour and back.
     await page.getByLabel("Monday").press("ArrowRight")
@@ -236,12 +236,13 @@ test.describe("Active plan", () => {
     const level = page.getByTestId("level-card")
     await expect(level).toContainText("Now6")
     await expect(level).toContainText("about level 15 of 20. You have enough hours")
+    await page.getByTestId("plan-course").getByRole("radio", { name: "Hours" }).click()
     await expect(page.getByTestId("hours-left")).toHaveText(
-      "6.5 h of training to go until Test Marathon, 4 h a week on average."
+      "6h30min of training to go until Test Marathon, 4h a week on average."
     )
-    await expect(page.getByTestId("week-details")).toContainText("5 h · 1.5 h done")
+    await expect(page.getByTestId("week-details")).toContainText("5h · 1h30min done")
     await page.getByTestId("plan-timeline").getByRole("button").last().click()
-    await expect(page.getByTestId("week-details")).toContainText("3 h · Taper")
+    await expect(page.getByTestId("week-details")).toContainText("3h · Taper")
     await page.goto("/")
     await expect(page.getByTestId("today-card")).toContainText("Then: Autumn Half")
   })
@@ -251,7 +252,29 @@ test.describe("Active plan", () => {
     if (o.plan) o.plan.availability = [60, 0, 60, 0, 0, 90, 60]
     await mockGet(page, /\/training\/overview\?/, o)
     await page.goto("/plan")
-    await expect(page.getByTestId("level-card")).toContainText("Level 20 takes about 6 h a week")
+    await expect(page.getByTestId("level-card")).toContainText("Level 20 takes about 6h a week")
+  })
+
+  test("shows the way to the goal as level, hours or both", async ({ authedPage: page }) => {
+    const o = overview()
+    // The race week: the chart ends at the goal.
+    if (o.plan) o.plan.events[0].date = o.plan.weeks[1].start
+    await mockGet(page, /\/training\/overview\?/, o)
+    await page.goto("/plan")
+    const course = page.getByTestId("plan-course")
+    const level = course.getByTestId("level-chart")
+    const hours = course.getByTestId("hours-chart")
+    await expect(level.getByRole("img").first()).toHaveAccessibleName(
+      "Now 6, By the event 15, Target level 20"
+    )
+    await expect(level).toContainText("Goal 20")
+    await expect(hours).toBeVisible()
+    await course.getByRole("radio", { name: "Level" }).click()
+    await expect(level).toBeVisible()
+    await expect(hours).toHaveCount(0)
+    await course.getByRole("radio", { name: "Hours" }).click()
+    await expect(level).toHaveCount(0)
+    await expect(course.getByTestId("plan-timeline")).toBeVisible()
   })
 
   test("FTP can be entered or taken from the estimate", async ({ authedPage: page }) => {

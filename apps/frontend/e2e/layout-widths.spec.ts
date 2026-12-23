@@ -128,6 +128,7 @@ test.describe("Phone layout (390px)", () => {
     await mockData(authedPage)
     await mockGet(authedPage, /\/training\/overview\?/, longPlan())
     await authedPage.goto("/plan")
+    await authedPage.getByRole("radio", { name: "Hours" }).click()
     const bars = authedPage.getByTestId("plan-timeline").locator("li li")
     await expect(bars).toHaveCount(24)
     const last = await bars.nth(11).boundingBox()
@@ -173,7 +174,7 @@ test.describe("Real phone (390px, touch)", () => {
     await mockGet(authedPage, /\/training\/overview\?/, longPlan())
     const pages = {
       "/": authedPage.getByTestId("today-workout"),
-      "/plan": authedPage.getByTestId("plan-timeline").locator("li li").last(),
+      "/plan": authedPage.getByTestId("hours-chart"),
       "/activities": authedPage.getByTestId("row-elevation").first(),
       "/settings": authedPage.getByRole("combobox").first(),
     }

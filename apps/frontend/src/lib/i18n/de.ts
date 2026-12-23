@@ -1,3 +1,4 @@
+import { formatMinutes } from "../utils"
 import type { Dict } from "./en"
 
 export const de: Dict = {
@@ -142,7 +143,7 @@ export const de: Dict = {
     week: "Diese Woche",
     upcoming: "Demnächst",
     daysToGo: (n: number) => (n === 1 ? "Noch 1 Tag" : `Noch ${n} Tage`),
-    minutes: (n: number) => `${n} min`,
+    minutes: formatMinutes,
     load: "Belastung",
     loadHint: "100 = eine Stunde an der Schwelle",
     done: "Erledigt",
@@ -235,8 +236,8 @@ export const de: Dict = {
     endConfirm: "Plan wirklich beenden?",
     endHint: "Deine Aktivitäten bleiben. Die geplanten Einheiten werden gelöscht.",
     cancel: "Abbrechen",
-    course: "Planverlauf",
-    courseHint: "Stunden pro Woche ohne die Events. Sie passen sich an dein echtes Training an.",
+    course: "Weg zum Ziel",
+    courseHint: "Stunden ohne die Events. Beides passt sich an dein echtes Training an.",
     nextDays: "Nächste 7 Tage",
     nextDaysHint:
       "Kannst du an einem Tag nicht? Tippe ihn an und wähle „Kann nicht“, dann werden die übrigen Tage neu geplant.",
@@ -350,6 +351,12 @@ export const de: Dict = {
       save: "Speichern",
     },
     timeline: {
+      view: { both: "Beides", level: "Level", hours: "Stunden" },
+      level: "Level",
+      hours: "Stunden pro Woche",
+      reached: "Erreicht",
+      expected: "Erwartet",
+      goal: "Ziel",
       planned: "Geplant",
       done: (h: string) => `${h} erledigt`,
       left: (h: string, event: string | null, weeks: number, perWeek: string) =>

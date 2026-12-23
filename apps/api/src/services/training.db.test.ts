@@ -185,6 +185,7 @@ describe.skipIf(!url)("training with a real database", () => {
     const first = (await overview()).plan
     expect(first?.events.map((e) => e.name)).toEqual(["A", "B"])
     expect(first?.events[0].targetLevel).toBeGreaterThan(1)
+    for (const w of first?.weeks ?? []) expect(w.level).toBeCloseTo(w.fitness / 3.1, 0)
     expect(first?.weeks.at(-1)?.phase).toBe("recovery")
 
     // A is over: changing the plan keeps it and its start.

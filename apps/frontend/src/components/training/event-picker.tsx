@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label"
 import { Segmented } from "@/components/ui/segmented"
 import { api } from "@/lib/api"
 import { useI18n } from "@/lib/i18n/client"
-import { addDays, formatDay } from "@/lib/training"
+import { addDays, formatDay, formatHours } from "@/lib/training"
 import { localDate } from "@/lib/utils"
 import {
   type EventInput,
@@ -61,7 +61,7 @@ export function EventPicker({
 
   const route = (o: RaceOption) =>
     [
-      o.durationHours && `${o.durationHours} h`,
+      o.durationHours && formatHours(o.durationHours * 60),
       o.distanceKm && `${o.distanceKm.toLocaleString(locale)} km`,
       o.elevationM && `${o.elevationM.toLocaleString(locale)} m ↑`,
     ]

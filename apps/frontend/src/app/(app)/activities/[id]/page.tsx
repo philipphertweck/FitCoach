@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle, MetricLabel } from "@/compone
 import { api } from "@/lib/api"
 import { translateApiError } from "@/lib/i18n"
 import { useI18n } from "@/lib/i18n/client"
+import { formatMinutes } from "@/lib/utils"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import {
   Activity,
@@ -102,14 +103,8 @@ interface StreamsData {
   polyline: string | null
 }
 
-function fmt(seconds: number) {
-  const h = Math.floor(seconds / 3600)
-  const m = Math.floor((seconds % 3600) / 60)
-  const s = seconds % 60
-  if (h > 0) return `${h}h ${m}m`
-  if (m > 0) return `${m}m ${s}s`
-  return `${s}s`
-}
+const fmt = (seconds: number) =>
+  seconds < 60 ? `${seconds} s` : formatMinutes(Math.floor(seconds / 60))
 
 const dec = (v: number, locale: string, digits: number) =>
   v.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })

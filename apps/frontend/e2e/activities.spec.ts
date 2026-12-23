@@ -235,7 +235,7 @@ test.describe("Activity detail page", () => {
   test("shows duration, distance, elevation stats", async ({ authedPage }) => {
     await authedPage.goto(`/activities/${MOCK_ACTIVITY.id}`)
     await expect(authedPage.getByText("Moving Time")).toBeVisible()
-    await expect(authedPage.getByText("59m 0s")).toBeVisible()
+    await expect(authedPage.getByText("59 min")).toBeVisible()
     await expect(authedPage.getByText("10.00 km")).toBeVisible()
     await expect(authedPage.getByText("120 m")).toBeVisible()
   })

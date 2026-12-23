@@ -211,6 +211,8 @@ export type PlanWeek = {
   doneMinutes: number
   /** Fitness (42-day load) at the end of the week; expected for weeks to come. */
   fitness: number
+  /** `fitness` on the 0–50 level scale. */
+  level: number
 }
 
 /** A goal event with the level (0–50) it asks for and the one the plan leads to. */

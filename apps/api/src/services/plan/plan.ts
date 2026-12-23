@@ -235,7 +235,11 @@ export function trainedMinutes(sessions: Session[], start: string, events: PlanE
 }
 
 /** What was done in the weeks before this one, for the plan timeline. */
-function pastWeeks(input: EngineInput, sessions: Session[], series: LoadDay[]): PlanWeek[] {
+function pastWeeks(
+  input: EngineInput,
+  sessions: Session[],
+  series: LoadDay[]
+): Omit<PlanWeek, "level">[] {
   const monday = mondayOf(input.today)
   return outline(input, monday)
     .filter((w) => w.start < monday)
@@ -340,7 +344,10 @@ export async function loadOverview(db: DB, userId: string, today: string): Promi
       changes,
       startDate: plan.startDate,
       workouts,
-      weeks: [...pastWeeks(input, athlete.sessions, series), ...weeks],
+      weeks: [...pastWeeks(input, athlete.sessions, series), ...weeks].map((w) => ({
+        ...w,
+        level: levelOf(w.fitness),
+      })),
     },
   }
 }

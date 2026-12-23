@@ -137,10 +137,11 @@ function ftpFromHeartRate(sessions: Session[], t: HeartRates): FtpEstimate | nul
     if (s.normPower > s.avgPower * 1.1 || share < 0.65) return []
     return [{ watts: s.avgPower / share, date: s.date }]
   })
-  if (rides.length < MIN_STEADY_RIDES) return null
+  const last = rides.at(-1)
+  if (!last || rides.length < MIN_STEADY_RIDES) return null
   return {
     watts: Math.round(median(rides.map((r) => r.watts))),
-    date: rides[rides.length - 1].date,
+    date: last.date,
     rides: rides.length,
   }
 }

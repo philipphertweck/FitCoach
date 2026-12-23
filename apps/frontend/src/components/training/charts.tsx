@@ -1,7 +1,7 @@
 "use client"
 
 import type { Dict } from "@/lib/i18n"
-import { formatClock, formatDay } from "@/lib/training"
+import { formatClock, formatDay, formatHours } from "@/lib/training"
 import type { Analysis } from "@fitcoach/shared"
 import type { ReactNode } from "react"
 import {
@@ -17,9 +17,11 @@ import {
 } from "recharts"
 
 const tick = { fontSize: 11, fill: "hsl(var(--muted-foreground))" }
-const axis = { tick, axisLine: false, tickLine: false } as const
-const grid = <CartesianGrid stroke="hsl(var(--border))" vertical={false} strokeOpacity={0.6} />
-const tooltip = {
+export const axis = { tick, axisLine: false, tickLine: false } as const
+export const grid = (
+  <CartesianGrid stroke="hsl(var(--border))" vertical={false} strokeOpacity={0.6} />
+)
+export const tooltip = {
   contentStyle: {
     background: "hsl(var(--popover))",
     border: "1px solid hsl(var(--border))",
@@ -29,7 +31,7 @@ const tooltip = {
   itemStyle: { color: "hsl(var(--popover-foreground))", padding: 0 },
   labelStyle: { color: "hsl(var(--muted-foreground))" },
 }
-const margin = { top: 8, right: 8, left: 0, bottom: 0 }
+export const margin = { top: 8, right: 8, left: 0, bottom: 0 }
 
 export function Legend({ items }: Readonly<{ items: { label: string; color: string }[] }>) {
   return (
@@ -138,7 +140,7 @@ export function VolumeChart({
             labelFormatter={(d) =>
               `${t.trends.weekOf} ${formatDay(String(d), locale, { day: "numeric", month: "short" })}`
             }
-            formatter={(v) => `${Number(v).toLocaleString(locale)} ${t.analysis.hours}`}
+            formatter={(v) => formatHours(Number(v) * 60)}
           />
           {sports.map((s) => (
             <Bar

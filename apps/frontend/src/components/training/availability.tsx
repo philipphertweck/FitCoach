@@ -32,7 +32,7 @@ export function AvailabilityEditor({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p data-testid="week-total" className="text-sm text-muted-foreground">
           <b className="text-2xl font-bold tabular-nums tracking-tight text-foreground">
-            {formatHours(sum(value), locale)}
+            {formatHours(sum(value))}
           </b>{" "}
           {s.perWeek(value.filter((m) => m > 0).length)}
         </p>
@@ -48,7 +48,7 @@ export function AvailabilityEditor({
               aria-pressed={p.every((m, i) => m === value[i])}
               onClick={() => onChange(p)}
             >
-              {formatHours(sum(p), locale)}
+              {formatHours(sum(p))}
             </Button>
           ))}
         </fieldset>
@@ -75,11 +75,9 @@ export function AvailabilityEditor({
               />
               <span
                 aria-hidden="true"
-                className={`w-16 shrink-0 text-right text-sm tabular-nums ${minutes ? "font-semibold" : "text-muted-foreground"}`}
+                className={`w-20 shrink-0 text-right text-sm tabular-nums ${minutes ? "font-semibold" : "text-muted-foreground"}`}
               >
-                {minutes
-                  ? `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")} h`
-                  : s.none}
+                {minutes ? t.plan.minutes(minutes) : s.none}
               </span>
             </li>
           )

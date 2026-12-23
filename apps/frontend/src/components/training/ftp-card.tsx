@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useI18n } from "@/lib/i18n/client"
 import { formatDay, useOverview, usePlanUpdate } from "@/lib/training"
+import type { Overview } from "@fitcoach/shared"
 import { useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 
@@ -17,7 +18,7 @@ export function FtpCard() {
   const [text, setText] = useState("")
   const save = usePlanUpdate<{ watts: number | null }>("/training/ftp")
   if (!data) return null
-  const { value, source, estimate, weightKg } = data.ftp
+  const { value, source, weightKg } = data.ftp
   const watts = Number(text)
   const valid = Number.isInteger(watts) && watts >= 50 && watts <= 600
   const send = (w: number | null) =>
@@ -34,10 +35,6 @@ export function FtpCard() {
     value && weightKg
       ? (value / weightKg).toLocaleString(locale, { maximumFractionDigits: 1 })
       : null
-  const projected = !!estimate && estimate.rides > 0
-  const on =
-    estimate &&
-    formatDay(estimate.date, locale, { day: "numeric", month: "short", year: "numeric" })
   return (
     <div data-testid="ftp-card" className="space-y-3">
       <p>
@@ -48,28 +45,7 @@ export function FtpCard() {
           {[perKg && `${perKg} W/kg`, source && f.source[source]].filter(Boolean).join(" · ")}
         </span>
       </p>
-      {estimate && on ? (
-        <div className="rounded-xl bg-muted/60 p-3 text-sm">
-          <p className="font-semibold">{f[projected ? "estimate" : "shown"](estimate.watts)}</p>
-          <p className="text-xs text-muted-foreground">
-            {projected ? f.estimateHint(estimate.rides) : f.shownHint(on)}
-          </p>
-          {source === "profile" && (projected || estimate.watts > (value ?? 0)) && (
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              className="mt-2 bg-card"
-              disabled={save.isPending}
-              onClick={() => send(null)}
-            >
-              {f.useEstimate}
-            </Button>
-          )}
-        </div>
-      ) : (
-        <p className="text-sm text-muted-foreground">{f.noEstimate}</p>
-      )}
+      <Estimate ftp={data.ftp} disabled={save.isPending} onUse={() => send(null)} />
       <div className="space-y-1">
         <Label htmlFor="ftp-watts">{f.own}</Label>
         <div className="flex gap-2">
@@ -94,6 +70,40 @@ export function FtpCard() {
         </div>
       </div>
       {save.isError && <p className="text-sm text-destructive">{t.plan.saveFailed}</p>}
+    </div>
+  )
+}
+
+/** What recent training says; offered for use unless it is only a lower limit. */
+function Estimate({
+  ftp: { value, source, estimate },
+  disabled,
+  onUse,
+}: Readonly<{ ftp: Overview["ftp"]; disabled: boolean; onUse: () => void }>) {
+  const { t, locale } = useI18n()
+  const f = t.plan.ftp
+  if (!estimate) return <p className="text-sm text-muted-foreground">{f.noEstimate}</p>
+  const { watts, date, rides } = estimate
+  const projected = rides > 0
+  const on = formatDay(date, locale, { day: "numeric", month: "short", year: "numeric" })
+  return (
+    <div className="rounded-xl bg-muted/60 p-3 text-sm">
+      <p className="font-semibold">{projected ? f.estimate(watts) : f.shown(watts)}</p>
+      <p className="text-xs text-muted-foreground">
+        {projected ? f.estimateHint(rides) : f.shownHint(on)}
+      </p>
+      {source === "profile" && (projected || watts > (value ?? 0)) && (
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          className="mt-2 bg-card"
+          disabled={disabled}
+          onClick={onUse}
+        >
+          {f.useEstimate}
+        </Button>
+      )}
     </div>
   )
 }

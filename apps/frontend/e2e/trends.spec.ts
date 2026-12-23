@@ -112,7 +112,7 @@ test.describe("Trends", () => {
       await authedPage.getByRole("button", { name: "Generate report" }).click()
       // Metrics grid
       await expect(authedPage.getByText("32.5 km")).toBeVisible()
-      await expect(authedPage.getByText("195 min")).toBeVisible()
+      await expect(authedPage.getByText("3h15min")).toBeVisible()
       await expect(authedPage.getByText("144 bpm")).toBeVisible()
       await expect(authedPage.getByText("3").first()).toBeVisible()
       // Markdown summary with bold

@@ -6,15 +6,17 @@ import { GoalsCard, LevelCard } from "@/components/training/goals-card"
 import { PlanChanges } from "@/components/training/plan-changes"
 import { PlanSetup } from "@/components/training/plan-setup"
 import { PlanTimeline } from "@/components/training/plan-timeline"
+import { ProgressChart } from "@/components/training/progress-chart"
 import { TimeOffCard } from "@/components/training/time-off"
 import { WeekList } from "@/components/training/week-list"
 import { DayDialog, SourceLinks } from "@/components/training/workout-dialog"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
+import { Segmented } from "@/components/ui/segmented"
 import { Skeleton } from "@/components/ui/skeleton"
 import { api } from "@/lib/api"
 import { useI18n } from "@/lib/i18n/client"
-import { addDays, mondayOf, useOverview } from "@/lib/training"
+import { addDays, formatHours, mondayOf, useOverview } from "@/lib/training"
 import { localDate } from "@/lib/utils"
 import type { PlanView, TrainingSource } from "@fitcoach/shared"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
@@ -63,6 +65,7 @@ export default function PlanPage() {
 function Plan({ plan }: Readonly<{ plan: PlanView }>) {
   const { t, locale } = useI18n()
   const [day, setDay] = useState<string | null>(null)
+  const [view, setView] = useState<"both" | "level" | "hours">("both")
   const today = localDate()
   const week = plan.weeks.find((w) => w.start === mondayOf(today))
   const minutes = plan.workouts
@@ -77,20 +80,32 @@ function Plan({ plan }: Readonly<{ plan: PlanView }>) {
             <h2 className="font-semibold">{t.plan.nextDays}</h2>
             <p className="text-right text-xs text-muted-foreground">
               {week && `${week.recovery ? t.plan.recoveryWeek : t.plan.phase[week.phase]} · `}
-              <span className="tabular-nums">
-                {(minutes / 60).toLocaleString(locale, { maximumFractionDigits: 1 })}{" "}
-                {t.analysis.hours}
-              </span>
+              <span className="tabular-nums">{formatHours(minutes)}</span>
             </p>
           </div>
           <WeekList start={today} plan={plan} onOpen={setDay} />
           <p className="pt-2 text-xs text-muted-foreground">{t.plan.nextDaysHint}</p>
         </Card>
         <LevelCard plan={plan} t={t} locale={locale} />
-        <Card className="sm:p-5">
-          <h2 className="font-semibold">{t.plan.course}</h2>
-          <p className="mb-3 text-xs text-muted-foreground">{t.plan.courseHint}</p>
-          <PlanTimeline plan={plan} t={t} locale={locale} />
+        <Card data-testid="plan-course" className="sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold">{t.plan.course}</h2>
+            <Segmented
+              aria-label={t.plan.course}
+              value={view}
+              onChange={setView}
+              options={(["both", "level", "hours"] as const).map((value) => ({
+                value,
+                label: t.plan.timeline.view[value],
+              }))}
+            />
+          </div>
+          <p className="mb-3 mt-1 text-xs text-muted-foreground">{t.plan.courseHint}</p>
+          {view === "hours" ? (
+            <PlanTimeline plan={plan} t={t} locale={locale} />
+          ) : (
+            <ProgressChart plan={plan} hours={view === "both"} t={t} locale={locale} />
+          )}
         </Card>
       </div>
       <div className="space-y-3">

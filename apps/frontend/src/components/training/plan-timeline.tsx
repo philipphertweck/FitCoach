@@ -28,9 +28,10 @@ export function PlanTimeline({
     events.filter((e) => e.date >= start && e.date < addDays(start, 7)).map((e) => e.name)
   const describe = (w: PlanWeek) =>
     [
-      `${t.trends.weekOf} ${formatDay(w.start, locale, { day: "numeric", month: "short" })}: ${formatHours(w.minutes, locale)}`,
-      w.doneMinutes > 0 && w.start === current && c.done(formatHours(w.doneMinutes, locale)),
+      `${t.trends.weekOf} ${formatDay(w.start, locale, { day: "numeric", month: "short" })}: ${formatHours(w.minutes)}`,
+      w.doneMinutes > 0 && w.start === current && c.done(formatHours(w.doneMinutes)),
       w.recovery ? t.plan.recoveryWeek : t.plan.phase[w.phase],
+      `${c.level} ${Math.round(w.level)}`,
       `${t.plan.load} ${w.load}`,
       ...racesIn(w.start),
     ]
@@ -46,12 +47,7 @@ export function PlanTimeline({
     <div className="space-y-3">
       {ahead.length > 0 && (
         <p data-testid="hours-left" className="text-sm">
-          {c.left(
-            formatHours(left, locale),
-            next?.name ?? null,
-            ahead.length,
-            formatHours(perWeek, locale)
-          )}
+          {c.left(formatHours(left), next?.name ?? null, ahead.length, formatHours(perWeek))}
         </p>
       )}
       {/* relative: keeps the absolutely placed sr-only texts inside the scroll area */}

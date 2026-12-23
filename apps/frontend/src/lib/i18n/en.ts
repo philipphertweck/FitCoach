@@ -1,4 +1,5 @@
 import type { SportType } from "@fitcoach/shared"
+import { formatMinutes } from "../utils"
 
 export const en = {
   nav: {
@@ -141,7 +142,7 @@ export const en = {
     week: "This week",
     upcoming: "Upcoming",
     daysToGo: (n: number) => (n === 1 ? "1 day to go" : `${n} days to go`),
-    minutes: (n: number) => `${n} min`,
+    minutes: formatMinutes,
     load: "Load",
     loadHint: "100 = one hour at threshold",
     done: "Done",
@@ -233,8 +234,8 @@ export const en = {
     endConfirm: "Really end plan?",
     endHint: "Your activities stay. The planned workouts are deleted.",
     cancel: "Cancel",
-    course: "Plan overview",
-    courseHint: "Hours per week without the events. They adapt to what you actually do.",
+    course: "Road to your goal",
+    courseHint: "Hours are without the events. Both adapt to what you actually do.",
     nextDays: "Next 7 days",
     nextDaysHint:
       "Can't train on a day? Tap it and choose “Can't train”; the other days are planned anew.",
@@ -345,6 +346,12 @@ export const en = {
       save: "Save",
     },
     timeline: {
+      view: { both: "Both", level: "Level", hours: "Hours" },
+      level: "Level",
+      hours: "Hours per week",
+      reached: "Reached",
+      expected: "Expected",
+      goal: "Goal",
       planned: "Planned",
       done: (h: string) => `${h} done`,
       left: (h: string, event: string | null, weeks: number, perWeek: string) =>

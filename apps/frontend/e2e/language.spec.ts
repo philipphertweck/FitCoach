@@ -195,7 +195,7 @@ test.describe("Language", () => {
 
     const PAGES: { path: string; german: string; authed: boolean }[] = [
       { path: "/", german: "Letzte Aktivitäten", authed: true },
-      { path: "/plan", german: "Planverlauf", authed: true },
+      { path: "/plan", german: "Weg zum Ziel", authed: true },
       { path: "/coach", german: "Starte eine Unterhaltung", authed: true },
       { path: "/activities", german: "Aktivitäten", authed: true },
       { path: `/activities/${MOCK_ACTIVITY.id}`, german: "Distanz", authed: true },

@@ -12,6 +12,7 @@ import { useI18n } from "@/lib/i18n/client"
 import {
   daysBetween,
   formatDay,
+  formatHours,
   formatPaceRange,
   formatRange,
   offKind,
@@ -32,7 +33,8 @@ const DOT: Record<Readiness["level"], string> = {
 }
 
 function signalValue(s: Readiness["signals"][number], locale: string) {
-  const unit = { hrv: " ms", rhr: " bpm", sleep: " h", form: "", feeling: "" }[s.key]
+  if (s.key === "sleep") return formatHours(s.value * 60)
+  const unit = { hrv: " ms", rhr: " bpm", form: "", feeling: "" }[s.key]
   return `${s.value.toLocaleString(locale)}${unit}`
 }
 

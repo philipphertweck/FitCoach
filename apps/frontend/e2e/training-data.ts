@@ -86,6 +86,7 @@ export const overview = (change: Partial<PlanWorkout> = {}): Overview => ({
         minutes: 300,
         doneMinutes: 90,
         fitness: 49,
+        level: 15.8,
       },
       {
         start: day(monday + 7),
@@ -95,6 +96,7 @@ export const overview = (change: Partial<PlanWorkout> = {}): Overview => ({
         minutes: 180,
         doneMinutes: 0,
         fitness: 48,
+        level: 15.5,
       },
     ],
   },
