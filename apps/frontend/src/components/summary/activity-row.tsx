@@ -42,7 +42,7 @@ function formatDuration(seconds: number): string {
 }
 
 /** Speed for rides, pace for everything else. */
-function formatSpeed(secPerKm: number, sport: string, locale: string): string {
+export function formatSpeed(secPerKm: number, sport: string, locale: string): string {
   if (sport.includes("ride"))
     return `${(3600 / secPerKm).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km/h`
   return sport === "swim" ? `${formatClock(secPerKm / 10)} /100 m` : `${formatClock(secPerKm)} /km`

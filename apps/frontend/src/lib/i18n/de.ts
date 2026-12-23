@@ -492,6 +492,7 @@ export const de: Dict = {
     avgHeartRate: "Ø Herzfrequenz",
     max: "max",
     avgSpeed: "Ø Geschwindigkeit",
+    avgPace: "Ø Pace",
     avgPower: "Ø Leistung",
     powerMeter: "Leistungsmesser",
     estimated: "geschätzt",

@@ -405,14 +405,25 @@ test.describe("Activity detail page", () => {
       await expect(authedPage.getByText("Energy")).not.toBeVisible()
     })
 
-    test("shows Avg Speed in km/h", async ({ authedPage }) => {
-      // MOCK_ACTIVITY has averagePaceSecondsPerKm: 360 → 3600/360 = 10.0 km/h
-      await authedPage.goto(`/activities/${MOCK_ACTIVITY.id}`)
-      await expect(authedPage.getByText("Avg Speed")).toBeVisible()
-      await expect(authedPage.getByText("10.0 km/h")).toBeVisible()
-    })
+    // averagePaceSecondsPerKm: 360 → 6:00 /km, 0:36 /100 m or 3600/360 = 10.0 km/h
+    for (const [sportType, label, value, sub] of [
+      ["run", "Avg Pace", "6:00 /km", "10.0 km/h · max 11.5 km/h"],
+      ["swim", "Avg Pace", "0:36 /100 m", "10.0 km/h · max 11.5 km/h"],
+      ["ride", "Avg Speed", "10.0 km/h", "max 11.5 km/h"],
+    ]) {
+      test(`${sportType}: shows ${label} as ${value}`, async ({ authedPage }) => {
+        await mockGet(authedPage, `/activities/${MOCK_ACTIVITY.id}`, {
+          ...MOCK_ACTIVITY,
+          sportType,
+        })
+        await authedPage.goto(`/activities/${MOCK_ACTIVITY.id}`)
+        await expect(authedPage.getByText(label)).toBeVisible()
+        await expect(authedPage.getByText(value, { exact: true })).toBeVisible()
+        await expect(authedPage.getByText(sub, { exact: true })).toBeVisible()
+      })
+    }
 
-    test("shows max speed as sub-label under Avg Speed", async ({ authedPage }) => {
+    test("shows max speed as sub-label under Avg Pace", async ({ authedPage }) => {
       // MOCK_ACTIVITY.rawData.max_speed = 3.2 m/s → 3.2 × 3.6 = 11.5 km/h
       await authedPage.goto(`/activities/${MOCK_ACTIVITY.id}`)
       await expect(authedPage.getByText(/max 11\.5 km\/h/)).toBeVisible()

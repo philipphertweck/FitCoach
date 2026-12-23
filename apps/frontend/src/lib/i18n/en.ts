@@ -484,6 +484,7 @@ export const en = {
     avgHeartRate: "Avg Heart Rate",
     max: "max",
     avgSpeed: "Avg Speed",
+    avgPace: "Avg Pace",
     avgPower: "Avg Power",
     powerMeter: "power meter",
     estimated: "estimated",

@@ -3,6 +3,7 @@
 import { ErrorBoundary } from "@/components/error-boundary"
 import { Markdown } from "@/components/markdown"
 import { PageHeader } from "@/components/page-header"
+import { formatSpeed } from "@/components/summary/activity-row"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle, MetricLabel } from "@/components/ui/card"
@@ -246,6 +247,16 @@ export default function ActivityDetailPage({ params }: { params: Promise<{ id: s
 
   const sportName = (t.sports as Record<string, string>)[activity.sportType] ?? activity.sportType
   const raw = activity.rawData ?? {}
+  const sport = activity.sportType.toLowerCase()
+  const kmh = (v: number) => `${dec(v, locale, 1)} km/h`
+  // Rides are measured in km/h only; every other sport shows its pace and the speed.
+  const paceOf = (secPerKm: number) =>
+    sport.includes("ride") ? null : formatSpeed(secPerKm, sport, locale)
+  const avgPace = activity.averagePaceSecondsPerKm
+  const speedSub = [
+    avgPace && paceOf(avgPace) ? kmh(3600 / avgPace) : null,
+    raw.max_speed ? `${a.max} ${fmtSpeed(raw.max_speed, locale)}` : null,
+  ]
   const polyline = streams?.polyline
   const movingTime = raw.moving_time
   const elapsedTime = raw.elapsed_time ?? activity.durationSeconds
@@ -343,16 +354,12 @@ export default function ActivityDetailPage({ params }: { params: Promise<{ id: s
             sub={activity.maxHeartRate ? `${a.max} ${activity.maxHeartRate} bpm` : undefined}
           />
         )}
-        {activity.averagePaceSecondsPerKm != null && (
+        {avgPace != null && avgPace > 0 && (
           <StatCard
             icon={Gauge}
-            label={a.avgSpeed}
-            value={`${dec(3600 / activity.averagePaceSecondsPerKm, locale, 1)} km/h`}
-            sub={
-              raw.max_speed != null && raw.max_speed > 0
-                ? `${a.max} ${fmtSpeed(raw.max_speed, locale)}`
-                : undefined
-            }
+            label={paceOf(avgPace) ? a.avgPace : a.avgSpeed}
+            value={paceOf(avgPace) ?? kmh(3600 / avgPace)}
+            sub={speedSub.filter(Boolean).join(" · ") || undefined}
           />
         )}
         {hasPower && (
@@ -485,7 +492,10 @@ export default function ActivityDetailPage({ params }: { params: Promise<{ id: s
                       />
                       <YAxis tick={tick} width={36} axisLine={false} tickLine={false} />
                       <Tooltip
-                        formatter={(v: number) => [`${dec(v, locale, 1)} km/h`, a.speed]}
+                        formatter={(v: number) => [
+                          [kmh(v), v > 0 ? paceOf(3600 / v) : null].filter(Boolean).join(" · "),
+                          a.speed,
+                        ]}
                         labelFormatter={(v) => `${dec(v, locale, 1)} km`}
                         contentStyle={chartTooltipStyle}
                       />
