@@ -75,7 +75,12 @@ const date = "2024-03-01"
 const a1 = makeActivity()
 const a2 = makeActivity({ id: "a2", externalId: "2" })
 
-const none: Overview = { readiness: { level: "unknown", signals: [] }, load: null, plan: null }
+const none: Overview = {
+  readiness: { level: "unknown", signals: [] },
+  ftp: { value: null, source: null, estimate: null, weightKg: null },
+  load: null,
+  plan: null,
+}
 
 describe("computeRecapHash", () => {
   const base = { date, activities: [a1, a2], profile: makeProfile(), wellness: [], overview: none }

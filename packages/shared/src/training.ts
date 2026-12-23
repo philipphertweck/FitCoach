@@ -60,6 +60,15 @@ const oneLine = z
   .pipe(z.string().max(200))
 
 const MAX_PLAN_DAYS = 730
+export const MAX_PLAN_EVENTS = 10
+
+/** Sports of the events a plan can prepare for. */
+export const PLAN_SPORTS: Record<PlanSport, EventSport[]> = {
+  run: ["run"],
+  ride: ["ride"],
+  run_ride: ["run", "ride"],
+  triathlon: ["triathlon", "run", "ride"],
+}
 
 /** One route of an event. */
 export const RaceOptionSchema = z.object({
@@ -83,21 +92,27 @@ export const CreatePlanSchema = z
     goal: PlanGoalSchema,
     level: PlanLevelSchema,
     availability: AvailabilitySchema,
-    event: PlanEventSchema.nullable(),
+    /** One or more goals; the plan works towards one after the other. */
+    events: z
+      .array(PlanEventSchema)
+      .max(MAX_PLAN_EVENTS)
+      .transform((e) => [...e].sort((a, b) => a.date.localeCompare(b.date))),
     /** Browser-local today. */
     date: z.iso.date(),
   })
-  .refine((p) => (p.goal === "event") === (p.event !== null), "Event and goal do not match")
-  .refine((p) => !p.event || p.event.date > p.date, "Event must be in the future")
-  .refine(
-    (p) => !p.event || Date.parse(p.event.date) - Date.parse(p.date) <= MAX_PLAN_DAYS * 86_400_000,
-    "Event must be within two years"
-  )
+  .refine((p) => (p.goal === "event") === p.events.length > 0, "Events and goal do not match")
+  .refine((p) => p.events.every((e) => e.date > p.date), "Events must be in the future")
   .refine(
     (p) =>
-      !p.event ||
-      p.sport === p.event.sport ||
-      (p.sport === "run_ride" && p.event.sport !== "triathlon"),
+      p.events.every((e) => Date.parse(e.date) - Date.parse(p.date) <= MAX_PLAN_DAYS * 86_400_000),
+    "Events must be within two years"
+  )
+  .refine(
+    (p) => new Set(p.events.map((e) => e.date)).size === p.events.length,
+    "Only one event per day"
+  )
+  .refine(
+    (p) => p.events.every((e) => PLAN_SPORTS[p.sport].includes(e.sport)),
     "Event sport does not match the plan"
   )
 export type CreatePlan = z.infer<typeof CreatePlanSchema>
@@ -141,6 +156,12 @@ export const FeelingSchema = z.object({
   date: z.iso.date(),
 })
 
+export const FtpSchema = z.object({
+  /** null = back to the estimate */
+  watts: z.number().int().min(50).max(600).nullable(),
+  date: z.iso.date(),
+})
+
 export type Target = { low: number; high: number }
 export type Step = {
   kind: "warmup" | "work" | "rest" | "steady" | "cooldown"
@@ -154,6 +175,8 @@ export type Step = {
   /** seconds per km (run) or per 100 m (swim); low = faster */
   pace?: Target
   heartRate?: Target
+  /** Pedal revolutions per minute. */
+  cadence?: Target
 }
 
 export type PlanWorkout = {
@@ -183,7 +206,21 @@ export type PlanWeek = {
   phase: Phase
   recovery: boolean
   load: number
+  /** Training time without events: planned plus done; only what was done for past weeks. */
   minutes: number
+  doneMinutes: number
+  /** Fitness (42-day load) at the end of the week; expected for weeks to come. */
+  fitness: number
+}
+
+/** A goal event with the level (1–10) it asks for and the one the plan leads to. */
+export type PlanGoalEvent = PlanEvent & {
+  hours: number
+  targetLevel: number
+  /** null once the event is over */
+  expectedLevel: number | null
+  /** Weekly hours that would lead to the target level. */
+  targetHours: number
 }
 
 export type DayChanges = Record<string, { minutes: number; easy: boolean; pick?: WorkoutPick }>
@@ -197,7 +234,10 @@ export type PlanView = {
   goal: PlanGoal
   level: PlanLevel
   availability: number[]
-  event: PlanEvent | null
+  /** By date; events that are over stay in the list. */
+  events: PlanGoalEvent[]
+  /** Level now, and at the end of the outlook. */
+  fitnessLevel: { current: number; outlook: number }
   dayChanges: DayChanges
   timeOff: TimeOff[]
   /** What the latest re-planning changed within the days that were already planned. */
@@ -211,6 +251,13 @@ export type TrainingLoad = { atl: number; ctl: number; tsb: number }
 export type Overview = {
   readiness: Readiness
   load: TrainingLoad | null
+  /** FTP in use, and what the best efforts of the last months say. */
+  ftp: {
+    value: number | null
+    source: "profile" | "estimated" | null
+    estimate: { watts: number; date: string } | null
+    weightKg: number | null
+  }
   plan: PlanView | null
 }
 
@@ -315,6 +362,16 @@ export const TRAINING_SOURCES = {
     label: "Hellard et al. 2006, J Sports Sci",
     title: "Assessing the limitations of the Banister model in monitoring training",
     url: doi("10.1080/02640410500244697"),
+  },
+  cadence: {
+    label: "Hansen & Rønnestad 2017, Int J Sports Physiol Perform",
+    title: "Effects of cycling training at imposed low cadences: a systematic review",
+    url: doi("10.1123/ijspp.2016-0574"),
+  },
+  fuel: {
+    label: "Jeukendrup 2014, Sports Med",
+    title: "A step towards personalized sports nutrition: carbohydrate intake during exercise",
+    url: doi("10.1007/s40279-014-0148-z"),
   },
 } satisfies Record<string, GuidelineSource>
 export type TrainingSource = keyof typeof TRAINING_SOURCES

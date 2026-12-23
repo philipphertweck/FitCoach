@@ -223,7 +223,9 @@ export const trainingPlans = pgTable("training_plans", {
   goal: text("goal").$type<PlanGoal>().notNull(),
   level: text("level").$type<PlanLevel>().notNull(),
   availability: jsonb("availability").$type<number[]>().notNull(),
+  // only filled by plans from before there could be several events; read through planEvents()
   event: jsonb("event").$type<PlanEvent>(),
+  events: jsonb("events").$type<PlanEvent[]>().notNull().default([]),
   dayChanges: jsonb("day_changes").$type<DayChanges>().notNull().default({}),
   timeOff: jsonb("time_off").$type<TimeOff[]>().notNull().default([]),
   // what the latest build changed, shown to the athlete

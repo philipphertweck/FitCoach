@@ -2,6 +2,7 @@ import type { PlanEvent, PlanSport } from "@fitcoach/shared"
 import { describe, expect, it } from "vitest"
 import { shiftDate } from "../athlete.js"
 import {
+  type EngineEvent,
   type EngineInput,
   buildPlan as buildDays,
   mondayOf,
@@ -12,19 +13,20 @@ import {
 import { HARD, totalMinutes } from "./workouts.js"
 
 const MONDAY = "2027-01-04"
-const race = (date: string, sport: PlanEvent["sport"] = "run"): PlanEvent => ({
+const race = (date: string, sport: PlanEvent["sport"] = "run", hours = 1.8): EngineEvent => ({
   name: "Race",
   sport,
   date,
   distanceKm: 21.1,
   elevationM: null,
+  hours,
 })
 const input = (over: Partial<EngineInput> = {}): EngineInput => ({
   sport: "run",
   goal: "base",
   level: "recreational",
   availability: [60, 60, 60, 60, 0, 120, 120],
-  event: null,
+  events: [],
   dayChanges: {},
   timeOff: [],
   startDate: MONDAY,
@@ -37,7 +39,6 @@ const input = (over: Partial<EngineInput> = {}): EngineInput => ({
   hardDates: [],
   runCap: 90,
   feedback: 1,
-  eventHours: 1.8,
   ...over,
 })
 /** Four weeks, so that the rules are checked beyond the visible week. */
@@ -47,7 +48,7 @@ const minutes = (w: { minutes: number }[]) => w.reduce((s, x) => s + x.minutes, 
 
 describe("outline", () => {
   it("runs base → build → peak → taper → recovery up to the race", () => {
-    const o = outline(input({ goal: "event", event: race("2027-04-25") }), MONDAY)
+    const o = outline(input({ goal: "event", events: [race("2027-04-25")] }), MONDAY)
     expect([...new Set(o.map((w) => w.phase))]).toEqual([
       "base",
       "build",
@@ -60,7 +61,7 @@ describe("outline", () => {
     expect(o.at(-1)?.phase).toBe("recovery")
   })
   it("goes straight into the taper when the race is a week away", () => {
-    const o = outline(input({ goal: "event", event: race("2027-01-10") }), MONDAY)
+    const o = outline(input({ goal: "event", events: [race("2027-01-10")] }), MONDAY)
     expect(o.map((w) => w.phase)).toEqual(["taper", "recovery"])
   })
   it("makes every fourth week easier without an event", () => {
@@ -69,9 +70,56 @@ describe("outline", () => {
   })
 })
 
+describe("several events", () => {
+  const season = [
+    race("2027-04-17", "ride", 5),
+    race("2027-04-24", "ride", 8),
+    race("2027-07-24", "ride", 24),
+    race("2027-10-03", "run", 1.8),
+  ]
+  const at = (today: string) =>
+    input({ sport: "run_ride", goal: "event", events: season, today, fitness: 45 })
+  const phases = outline(at(MONDAY), MONDAY)
+  const phase = (date: string) => phases.find((w) => w.start === mondayOf(date))?.phase
+
+  it("prepares, races and recovers one after the other without gaps", () => {
+    phases.forEach((w, i) => expect(w.start).toBe(shiftDate(MONDAY, 7 * i)))
+    for (const e of season) expect(phase(e.date)).toBe("taper")
+    expect(phase("2027-04-28")).toBe("recovery")
+    expect(phase("2027-06-01")).toBe("build")
+    expect(phase("2027-07-28")).toBe("recovery")
+    expect(phases.at(-1)?.phase).toBe("recovery")
+  })
+  it("keeps every event on its day and nothing hard right before one", () => {
+    for (const e of season) {
+      const { workouts } = buildPlan(at(shiftDate(e.date, -10)))
+      expect(workouts.find((w) => w.date === e.date)).toMatchObject({ type: "event" })
+      const close = workouts.filter((w) => w.date < e.date && days(w.date, e.date) < 3)
+      expect(close.every((w) => !HARD.has(w.type))).toBe(true)
+    }
+  })
+  it("trains the sport of the next event first", () => {
+    const longSport = (today: string) =>
+      new Set(buildPlan(at(today)).workouts.flatMap((w) => (w.type === "long" ? [w.sport] : [])))
+    expect(longSport("2027-02-01")).toEqual(new Set(["ride"]))
+    expect(longSport("2027-08-23")).toEqual(new Set(["run"]))
+  })
+  it("handles two events in one week", () => {
+    const events = [race("2027-02-20"), race("2027-02-21")]
+    const { workouts } = buildPlan(input({ goal: "event", events, today: "2027-02-15" }))
+    expect(workouts.filter((w) => w.type === "event")).toHaveLength(2)
+  })
+  it("does not raise the plan after a 24-hour race", () => {
+    const { weeks } = buildPlan(at("2027-07-19"))
+    expect(weeks[0].load).toBeGreaterThan(500)
+    expect(weeks[0].fitness).toBeLessThanOrEqual(46)
+    expect(weeks[0].minutes).toBeLessThan(24 * 60)
+  })
+})
+
 describe("limits", () => {
   it("never loops over far-away dates", () => {
-    const { weeks } = buildPlan(input({ goal: "event", event: race("9999-12-31") }))
+    const { weeks } = buildPlan(input({ goal: "event", events: [race("9999-12-31")] }))
     expect(weeks.length).toBeLessThanOrEqual(120)
   })
 })
@@ -87,9 +135,9 @@ describe("taper", () => {
     expect(1 - mean).toBeLessThanOrEqual(0.6)
   })
   it("cuts minutes but keeps an intense session", () => {
-    const event = race("2027-02-21", "ride")
+    const event = race("2027-02-21", "ride", 5)
     const { workouts } = buildPlan(
-      input({ sport: "ride", goal: "event", event, eventHours: 5, today: "2027-02-01" })
+      input({ sport: "ride", goal: "event", events: [event], today: "2027-02-01" })
     )
     const week = (from: string) =>
       workouts.filter((w) => w.date >= from && w.date < shiftDate(from, 7) && w.type !== "event")
@@ -100,7 +148,7 @@ describe("taper", () => {
   })
   it("ends with the race and a free day before it", () => {
     const { workouts } = buildPlan(
-      input({ goal: "event", event: race("2027-01-24"), today: "2027-01-11" })
+      input({ goal: "event", events: [race("2027-01-24")], today: "2027-01-11" })
     )
     expect(workouts.find((w) => w.date === "2027-01-24")?.type).toBe("event")
     expect(workouts.some((w) => w.date === "2027-01-23")).toBe(false)
@@ -233,6 +281,19 @@ describe("buildPlan", () => {
     const { workouts } = buildPlan(input({ doneToday: true }))
     expect(workouts.every((w) => w.date > MONDAY)).toBe(true)
   })
+  it("uses the time an unfit rider has, step by step", () => {
+    const i = input({ sport: "ride", fitness: 20, availability: [0, 90, 0, 90, 0, 180, 120] })
+    const { weeks } = buildPlan(i)
+    expect(weeks[0].minutes).toBeGreaterThan(240)
+    expect(weeks[0].fitness - i.fitness).toBeLessThan(2.5)
+  })
+  it("changes interval lengths from week to week", () => {
+    const i = input({ sport: "ride", goal: "faster", fitness: 60, today: "2027-02-01" })
+    const work = buildPlan(i).workouts.flatMap((w) =>
+      w.steps.filter((s) => s.kind === "work").map((s) => `${w.type} ${s.minutes}`)
+    )
+    expect(new Set(work).size).toBeGreaterThan(2)
+  })
   it("raises load gradually", () => {
     const { weeks } = buildPlan(
       input({ sport: "ride", fitness: 45, availability: Array(7).fill(180) })
@@ -247,7 +308,7 @@ describe("buildPlan", () => {
       input({
         sport: "triathlon",
         goal: "event",
-        event,
+        events: [event],
         today: "2027-02-15",
         availability: [60, 60, 60, 60, 60, 180, 90],
         fitness: 60,
@@ -347,6 +408,6 @@ describe("chosen workouts", () => {
     expect(today({})?.type).toBe("vo2")
     expect(today({ readiness: "low" })).toMatchObject({ type: "recovery", reason: "low_readiness" })
     expect(today({}, 30)).toMatchObject({ type: "endurance", reason: "day_changed" })
-    expect(today({ goal: "event", event: race("2027-01-06") })?.type).toBe("endurance")
+    expect(today({ goal: "event", events: [race("2027-01-06")] })?.type).toBe("endurance")
   })
 })

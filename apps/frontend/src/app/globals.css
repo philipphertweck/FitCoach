@@ -168,3 +168,50 @@
 .dark .leaflet-tile-pane {
   filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9);
 }
+
+/* Range input whose filled part is as visible as a bar in a chart. */
+.slider {
+  appearance: none;
+  height: 2.5rem;
+  cursor: pointer;
+  background: transparent;
+  border-radius: 999px;
+}
+.slider:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+}
+.slider::-webkit-slider-runnable-track {
+  height: 0.75rem;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    hsl(var(--primary)) var(--fill),
+    hsl(var(--muted)) var(--fill)
+  );
+}
+.slider::-moz-range-track {
+  height: 0.75rem;
+  border-radius: 999px;
+  background: hsl(var(--muted));
+}
+.slider::-moz-range-progress {
+  height: 0.75rem;
+  border-radius: 999px;
+  background: hsl(var(--primary));
+}
+.slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-top: -0.375rem;
+  border-radius: 999px;
+  background: white;
+  border: 2px solid hsl(var(--primary));
+}
+.slider::-moz-range-thumb {
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 999px;
+  background: white;
+  border: 2px solid hsl(var(--primary));
+}

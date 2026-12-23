@@ -112,6 +112,31 @@ const max = (v: (number | null)[]) => {
   return n.length ? Math.max(...n) : null
 }
 
+/** Estimates look at the efforts of this many days. */
+export const THRESHOLD_DAYS = 120
+
+/** FTP from the best of the efforts given: 95 % of 20 minutes or a full hour, whichever is higher. */
+export function estimateFtp(sessions: Session[]): { watts: number; date: string } | null {
+  let best: { watts: number; date: string } | null = null
+  for (const s of sessions) {
+    if (s.sport !== "ride") continue
+    const p20 = s.power[POWER_SECONDS.indexOf(1200)] ?? 0
+    const p60 = s.power[POWER_SECONDS.indexOf(3600)] ?? 0
+    const watts = Math.round(Math.max(p20 * 0.95, p60))
+    if (watts > (best?.watts ?? 0)) best = { watts, date: s.date }
+  }
+  return best
+}
+
+/** The athlete's own FTP; null goes back to the estimate. */
+export async function saveFtp(db: DB, userId: string, watts: number | null): Promise<void> {
+  const set = { ftpWatts: watts, updatedAt: new Date() }
+  await db
+    .insert(userProfiles)
+    .values({ userId, ...set })
+    .onConflictDoUpdate({ target: userProfiles.userId, set })
+}
+
 /**
  * Thresholds from the profile, else estimated from the sessions given. Estimates only see efforts
  * that were actually made, so someone who never went hard is rated too low; the UI says so.
@@ -130,8 +155,6 @@ export function deriveThresholds(
     profile?.maxHeartRate,
     max(sessions.map((s) => (s.maxHeartRate && s.maxHeartRate <= 215 ? s.maxHeartRate : null)))
   )
-  const rides = sessions.filter((s) => s.sport === "ride")
-  const p20 = max(rides.map((s) => s.power[POWER_SECONDS.indexOf(1200)]))
   // Speeds above world-record level are GPS errors or mislabelled rides.
   const runs = sessions.filter(
     (s) => s.sport === "run" && s.meters >= 3000 && s.seconds >= 600 && s.meters / s.seconds < 6.5
@@ -148,7 +171,7 @@ export function deriveThresholds(
       profile?.thresholdHeartRate,
       maxHeartRate && maxHeartRate.value * 0.89
     ),
-    ftp: pick(profile?.ftpWatts, p20 && p20 * 0.95),
+    ftp: pick(profile?.ftpWatts, estimateFtp(sessions)?.watts ?? null),
     runPace: pick(profile?.thresholdPaceSecondsPerKm, hourMeters && 3_600_000 / hourMeters),
     swimPace: pick(profile?.swimPaceSecondsPer100m, swimMeters && 180_000 / swimMeters),
   }
@@ -158,7 +181,6 @@ const median = (v: number[]) => [...v].sort((a, b) => a - b)[Math.floor(v.length
 
 /** Longest window any caller needs: a full year to show plus a season for CTL to settle. */
 const HISTORY = 540
-const THRESHOLD_DAYS = 120
 
 export type Athlete = { sessions: Session[]; thresholds: Thresholds; profile: UserProfile | null }
 

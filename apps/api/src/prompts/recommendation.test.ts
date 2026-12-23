@@ -96,7 +96,12 @@ describe("buildRecommendationPrompt", () => {
   const base = {
     activities: [],
     profile: null,
-    overview: { readiness: { level: "unknown" as const, signals: [] }, load: null, plan: null },
+    overview: {
+      readiness: { level: "unknown" as const, signals: [] },
+      load: null,
+      ftp: { value: null, source: null, estimate: null, weightKg: null },
+      plan: null,
+    },
   }
 
   it("still builds without a today row", async () => {

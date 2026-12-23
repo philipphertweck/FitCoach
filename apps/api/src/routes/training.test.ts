@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({
   rateWorkout: vi.fn(),
   setTimeOff: vi.fn(),
   saveFeeling: vi.fn(),
+  saveFtp: vi.fn(),
   saveEvents: vi.fn(async (_db: unknown, _u: string, e: unknown[]) => e.length),
 }))
 vi.mock("../db/index.js", () => ({ db: {} }))
@@ -33,6 +34,10 @@ vi.mock("../services/wellness.js", async (orig) => ({
   ...(await orig<object>()),
   saveFeeling: h.saveFeeling,
 }))
+vi.mock("../services/athlete.js", async (orig) => ({
+  ...(await orig<object>()),
+  saveFtp: h.saveFtp,
+}))
 vi.mock("../services/events.js", async (orig) => ({
   ...(await orig<object>()),
   saveEvents: h.saveEvents,
@@ -54,7 +59,7 @@ const plan = {
   goal: "base",
   level: "recreational",
   availability: [45, 0, 45, 0, 0, 60, 90],
-  event: null,
+  events: [],
   date: today,
 }
 
@@ -73,6 +78,7 @@ describe("training routes", () => {
       ["PUT", "/training/plan/day"],
       ["PUT", "/training/plan/time-off"],
       ["PUT", "/training/feeling"],
+      ["PUT", "/training/ftp"],
       ["PUT", `/training/workouts/${id}/rating`],
       ["GET", `/events?date=${today}`],
       ["POST", "/events"],
@@ -100,11 +106,36 @@ describe("training routes", () => {
       { date: "2020-01-01" },
       {
         goal: "event",
-        event: { name: "x", sport: "run", date: "9999-12-31", distanceKm: 10, elevationM: null },
+        events: [{ name: "x", sport: "run", date: "9999-12-31", distanceKm: 10, elevationM: null }],
       },
     ])
       expect((await call("POST", "/training/plan", { ...plan, ...bad })).statusCode).toBe(400)
     expect(h.createPlan).not.toHaveBeenCalled()
+  })
+  it("takes several events, sorts them and rejects two on one day or in another sport", async () => {
+    const event = (days: number, sport = "run") => ({
+      name: `in ${days}`,
+      sport,
+      date: new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10),
+      distanceKm: 10,
+      elevationM: null,
+    })
+    const send = (events: object[], sport = "run") =>
+      call("POST", "/training/plan", { ...plan, sport, goal: "event", events })
+    expect((await send([event(90), event(30, "ride")], "run_ride")).statusCode).toBe(200)
+    const saved = h.createPlan.mock.calls[0][2].events
+    expect(saved.map((e: { name: string }) => e.name)).toEqual(["in 30", "in 90"])
+    expect((await send([event(30), event(30)])).statusCode).toBe(400)
+    expect((await send([event(30, "ride")])).statusCode).toBe(400)
+    expect((await send(Array.from({ length: 11 }, (_, i) => event(30 + i)))).statusCode).toBe(400)
+  })
+  it("saves a plausible FTP only", async () => {
+    const put = async (watts: unknown) =>
+      (await call("PUT", "/training/ftp", { watts, date: today })).statusCode
+    expect(await put(250)).toBe(200)
+    expect(h.saveFtp).toHaveBeenCalledWith({}, "u1", 250)
+    expect(await put(null)).toBe(200)
+    for (const bad of [10, 900, 250.5, "x", undefined]) expect(await put(bad)).toBe(400)
   })
   it("answers 404 for unknown plans and workouts", async () => {
     h.changeDay.mockResolvedValue(false)

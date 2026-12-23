@@ -13,6 +13,7 @@ import {
   type Session,
   type Thresholds,
   deriveThresholds,
+  estimateFtp,
   riegel,
   shiftDate,
 } from "./athlete.js"
@@ -85,6 +86,15 @@ describe("deriveThresholds", () => {
     expect(r.runPace?.value).toBe(300)
     expect(r.ftp?.value).toBe(247)
     expect(r.swimPace?.value).toBe(120)
+  })
+  it("takes the best hour as FTP when it beats 95 % of the best 20 minutes", () => {
+    const ride = (date: string, p20: number, p60: number | null) =>
+      session({ sport: "ride", date, power: [...Array(6).fill(null), p20, null, p60] })
+    expect(estimateFtp([ride("2027-01-02", 240, null), ride("2027-01-05", 250, 245)])).toEqual({
+      watts: 245,
+      date: "2027-01-05",
+    })
+    expect(estimateFtp([])).toBeNull()
   })
   it("returns null without data", () => {
     expect(deriveThresholds([], null, null)).toMatchObject({ ftp: null, runPace: null })
@@ -182,6 +192,30 @@ describe("workouts", () => {
   })
 })
 
+describe("cadence", () => {
+  const hard = (w: object) =>
+    buildSteps({
+      type: "tempo",
+      sport: "ride",
+      minutes: 75,
+      level: "recreational",
+      raceZone: 3,
+      ...w,
+    })
+  it("is given for riding only, low on the climbs of a hilly goal", () => {
+    const work = (w: object, sport: "ride" | "run" = "ride") =>
+      withTargets(hard({ sport, ...w }), sport, none).find((s) => s.kind === "work")?.cadence
+    expect(work({})).toEqual({ low: 85, high: 95 })
+    expect(work({ hilly: true })).toEqual({ low: 60, high: 75 })
+    expect(work({ hilly: true }, "run")).toBeUndefined()
+  })
+  it("never leaves a session with a single interval when shorter ones fit twice", () => {
+    const steps = hard({ minutes: 55, variant: 1 })
+    expect(steps.find((s) => s.kind === "work")).toMatchObject({ minutes: 10, repeat: 2 })
+    expect(totalMinutes(steps)).toBe(55)
+  })
+})
+
 describe("plan inputs", () => {
   it("estimates race duration", () => {
     const event = (sport: "run" | "ride" | "triathlon", distanceKm: number | null) => ({
@@ -232,6 +266,7 @@ describe("plan inputs", () => {
       level: "recreational",
       availability: [60, 60, 60, 60, 60, 60, 60],
       event: null,
+      events: [],
       dayChanges: {},
       timeOff: [],
       changes: [],

@@ -2691,11 +2691,21 @@
     "date": "2027-10-03",
     "location": "Köln",
     "country": "DE",
-    "distanceKm": 42.2,
+    "distanceKm": null,
     "elevationM": null,
     "url": "https://generali-koeln-marathon.de/",
-    "confirmed": false,
-    "source": "curated"
+    "confirmed": true,
+    "source": "curated",
+    "options": [
+      {
+        "distanceKm": 42.2,
+        "elevationM": null
+      },
+      {
+        "distanceKm": 21.1,
+        "elevationM": null
+      }
+    ]
   },
   {
     "name": "Sparkassen Münsterland Giro",

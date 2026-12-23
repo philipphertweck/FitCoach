@@ -20,6 +20,7 @@ const READY: Overview["readiness"] = {
 export const NO_PLAN: Overview = {
   readiness: { level: "unknown", signals: [] },
   load: null,
+  ftp: { value: null, source: null, estimate: null, weightKg: null },
   plan: null,
 }
 
@@ -46,26 +47,55 @@ const TODAY: PlanWorkout = {
 export const overview = (change: Partial<PlanWorkout> = {}): Overview => ({
   readiness: READY,
   load: { atl: 52, ctl: 48, tsb: -4 },
+  ftp: {
+    value: 260,
+    source: "profile",
+    estimate: { watts: 241, date: day(-12) },
+    weightKg: 70,
+  },
   plan: {
     sport: "run",
     goal: "event",
     level: "recreational",
     availability: [60, 60, 60, 60, 60, 60, 60],
-    event: {
-      name: "Test Marathon",
-      sport: "run",
-      date: day(70),
-      distanceKm: 42.2,
-      elevationM: null,
-    },
+    events: [
+      {
+        name: "Test Marathon",
+        sport: "run",
+        date: day(70),
+        distanceKm: 42.2,
+        elevationM: null,
+        hours: 3.8,
+        targetLevel: 6.4,
+        expectedLevel: 5.8,
+        targetHours: 6,
+      },
+    ],
+    fitnessLevel: { current: 5.4, outlook: 5.8 },
     dayChanges: {},
     timeOff: [],
     changes: [],
     startDate: day(monday),
     workouts: [{ ...TODAY, ...change }],
     weeks: [
-      { start: day(monday), phase: "build", recovery: false, load: 300, minutes: 300 },
-      { start: day(monday + 7), phase: "taper", recovery: false, load: 180, minutes: 180 },
+      {
+        start: day(monday),
+        phase: "build",
+        recovery: false,
+        load: 300,
+        minutes: 300,
+        doneMinutes: 90,
+        fitness: 49,
+      },
+      {
+        start: day(monday + 7),
+        phase: "taper",
+        recovery: false,
+        load: 180,
+        minutes: 180,
+        doneMinutes: 0,
+        fitness: 48,
+      },
     ],
   },
 })

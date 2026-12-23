@@ -1,4 +1,4 @@
-import type { Overview, PlanView, Target } from "@fitcoach/shared"
+import type { Overview, PlanGoalEvent, PlanView, Target } from "@fitcoach/shared"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { api } from "./api"
 import { localDate } from "./utils"
@@ -27,6 +27,14 @@ export function usePlanUpdate<T extends object>(path: string) {
     },
   })
 }
+
+/** Events still to come, the next one first. */
+export const upcomingEvents = (plan: Pick<PlanView, "events">): PlanGoalEvent[] =>
+  plan.events.filter((e) => e.date > localDate())
+
+/** Minutes as hours: 90 → "1.5 h"; whole hours from 20 on. */
+export const formatHours = (minutes: number, locale: string) =>
+  `${(minutes / 60).toLocaleString(locale, { maximumFractionDigits: minutes < 1200 ? 1 : 0 })} h`
 
 /** "holiday" or "sick" when the day is taken off. */
 export const offKind = (plan: Pick<PlanView, "timeOff">, day: string) =>

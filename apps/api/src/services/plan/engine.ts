@@ -17,12 +17,16 @@ import type {
 import { shiftDate } from "../athlete.js"
 import { HARD, buildSteps, stepsLoad } from "./workouts.js"
 
+/** An event with its expected duration. */
+export type EngineEvent = PlanEvent & { hours: number }
+
 export type EngineInput = {
   sport: PlanSport
   goal: PlanGoal
   level: PlanLevel
   availability: number[]
-  event: PlanEvent | null
+  /** By date. */
+  events: EngineEvent[]
   dayChanges: DayChanges
   timeOff: TimeOff[]
   startDate: string
@@ -42,7 +46,6 @@ export type EngineInput = {
   runCap: number
   /** 0.9–1.1 from workout ratings. */
   feedback: number
-  eventHours: number
 }
 
 export type DraftWorkout = {
@@ -78,7 +81,14 @@ export const taperDays = (eventHours: number) => {
 export const taperShare = (daysToEvent: number, days: number) =>
   0.35 + 0.35 * Math.min(1, daysToEvent / days)
 
-type Outline = { start: string; index: number; phase: Phase; recovery: boolean }
+type Outline = {
+  start: string
+  index: number
+  phase: Phase
+  recovery: boolean
+  /** The event this week prepares for or recovers from. */
+  event: EngineEvent | null
+}
 
 /** Mondays from `first` to `last`, at most MAX_WEEKS. */
 function weekStarts(first: string, last: string): string[] {
@@ -88,19 +98,18 @@ function weekStarts(first: string, last: string): string[] {
   )
 }
 
-/** Phases of the whole plan, one entry per Monday week. Depends only on the plan, never on today. */
-export function outline(
-  p: Pick<EngineInput, "goal" | "event" | "startDate" | "eventHours">,
-  until: string
-): Outline[] {
-  const first = mondayOf(p.startDate)
-  if (!p.event)
-    return weekStarts(first, until).map((start, i) => {
-      const building = p.goal === "faster" && i >= 4
-      return { start, index: i, phase: building ? "build" : "base", recovery: i % 4 === 3 }
-    })
-  const raceWeek = mondayOf(p.event.date)
-  const taperFrom = shiftDate(p.event.date, -taperDays(p.eventHours))
+/** Weeks that recover from an event. The next one may be close: it needs at least its race week. */
+function recoveryWeeks(event: EngineEvent, next: EngineEvent | undefined): number {
+  const wanted = event.hours >= 4 ? 2 : 1
+  if (!next) return wanted
+  const between = diffDays(mondayOf(event.date), mondayOf(next.date)) / 7 - 1
+  return between <= 1 ? Math.max(0, between) : Math.min(wanted, between - 1)
+}
+
+/** Base, build, peak, taper and recovery for one event, starting on Monday `first`. */
+function eventBlock(first: string, event: EngineEvent, next: EngineEvent | undefined) {
+  const raceWeek = mondayOf(event.date)
+  const taperFrom = shiftDate(event.date, -taperDays(event.hours))
   // A week counts as taper when most of it lies in the taper.
   const load = Math.max(0, Math.ceil(diffDays(first, shiftDate(taperFrom, -3)) / 7))
   let peak = 0
@@ -108,8 +117,7 @@ export function outline(
   else if (load >= 5) peak = 1
   const build = Math.min(8, Math.ceil((load - peak) * 0.5))
   const base = load - peak - build
-  const after = p.eventHours >= 4 ? 2 : 1
-  const last = shiftDate(raceWeek, 7 * after)
+  const last = shiftDate(raceWeek, 7 * recoveryWeeks(event, next))
   return weekStarts(first, last).map((start, i) => {
     let phase: Phase = "taper"
     if (start > raceWeek) phase = "recovery"
@@ -118,8 +126,28 @@ export function outline(
     else if (i < load) phase = "peak"
     // No recovery week right before the peak block or the taper: that would waste the build-up.
     const recovery = i % 4 === 3 && i < load - 1 && phase !== "peak"
-    return { start, index: i, phase, recovery }
+    return { start, phase, recovery, event }
   })
+}
+
+/** Phases of the whole plan, one entry per Monday week. Depends only on the plan, never on today. */
+export function outline(
+  p: Pick<EngineInput, "goal" | "events" | "startDate">,
+  until: string
+): Outline[] {
+  const first = mondayOf(p.startDate)
+  if (p.events.length === 0)
+    return weekStarts(first, until).map((start, i) => {
+      const building = p.goal === "faster" && i >= 4
+      const phase = building ? "build" : "base"
+      return { start, index: i, phase, recovery: i % 4 === 3, event: null }
+    })
+  const weeks: Omit<Outline, "index">[] = []
+  p.events.forEach((event, i) => {
+    const last = weeks.at(-1)
+    weeks.push(...eventBlock(last ? shiftDate(last.start, 7) : first, event, p.events[i + 1]))
+  })
+  return weeks.slice(0, MAX_WEEKS).map((w, index) => ({ ...w, index }))
 }
 
 // Weekly load relative to current fitness (rule of thumb): above 1 builds, 1 maintains.
@@ -131,6 +159,11 @@ const FACTOR: Record<Phase, number> = {
   race: 1.2,
   recovery: 0.5,
 }
+/**
+ * Smallest step while building, in load per day: about 1.5 fitness points a week, half of that for
+ * runners (rule of thumb). A percentage alone would leave most of the time unused at a low fitness.
+ */
+const STEP = { ride: 10, run: 5 }
 const RECOVERY_WEEK = 0.65
 const MIN_WEEK_LOAD = 90
 
@@ -141,6 +174,15 @@ function weekFactor(input: EngineInput, w: Outline): number {
   if (input.goal === "comeback") f = 1.1
   if (input.level === "competitive" && f > 1.1) f += 0.05
   return f
+}
+
+/** Load a normal week should have, before a recovery week or taper cuts it. */
+function weekTarget(input: EngineInput, w: Outline, fitness: number): number {
+  const building = w.phase !== "recovery" && !["maintain", "comeback"].includes(input.goal)
+  const step = building ? STEP[input.sport === "run" ? "run" : "ride"] : 0
+  const daily = Math.max(fitness * weekFactor(input, w), fitness + step)
+  // Recovery after a race stays below fitness, however low that is.
+  return Math.max(MIN_WEEK_LOAD, daily * 7) * input.feedback
 }
 
 const HARD_TYPES: Record<Phase, WorkoutType[]> = {
@@ -202,6 +244,10 @@ const isEasingIn = (input: EngineInput, date: string) =>
     return date > t.to && date <= shiftDate(t.to, easy)
   })
 
+/** From two days before an event on, nothing hard. */
+const isBeforeRace = (input: EngineInput, date: string) =>
+  input.events.some((e) => date <= e.date && diffDays(date, e.date) < 3)
+
 const mustBeEasy = (input: EngineInput, date: string) =>
   input.dayChanges[date]?.easy === true || isEasingIn(input, date)
 
@@ -248,7 +294,7 @@ const other = (s: Discipline): Discipline => (s === "run" ? "ride" : "run")
 /** Sport per role. `n` counts sessions of the same role within the week. */
 function sportFor(
   input: EngineInput,
-  week: number,
+  w: Outline,
   role: "long" | "hard" | "easy",
   n: number
 ): Discipline {
@@ -258,11 +304,11 @@ function sportFor(
     if (role === "hard") return n % 2 === 0 ? "run" : "ride"
     return (["swim", "run", "swim", "ride"] as const)[n % 4]
   }
-  // Run + ride: the event sport gets the key sessions, otherwise the sports take turns.
-  const eventSport = input.event?.sport === "run" ? "run" : "ride"
-  const main = input.event ? eventSport : (["ride", "run"] as const)[week % 2]
+  // Run + ride: the sport of the next event gets the key sessions, otherwise the sports take turns.
+  const eventSport = w.event?.sport === "run" ? "run" : "ride"
+  const main = w.event ? eventSport : (["ride", "run"] as const)[w.index % 2]
   if (role === "long") return main
-  const first = input.event && role === "hard" ? main : other(main)
+  const first = w.event && role === "hard" ? main : other(main)
   return n % 2 === 0 ? first : other(first)
 }
 
@@ -295,6 +341,8 @@ function slotMinutes(s: Slot, x: number, runCap: number): number {
   return Math.max(MIN_CAP, to5(Math.min(wanted, s.cap)))
 }
 
+type PlannedWeek = Omit<PlanWeek, "doneMinutes">
+
 type WeekContext = {
   input: EngineInput
   outline: Outline
@@ -307,7 +355,6 @@ type WeekContext = {
 
 /** Days of the week with enough time, without the free days around the race. */
 function trainingDays(input: EngineInput, start: string): Day[] {
-  const { event } = input
   const all: Day[] = input.availability.map((cap, i) => {
     const date = shiftDate(start, i)
     const change = input.dayChanges[date]
@@ -319,9 +366,9 @@ function trainingDays(input: EngineInput, start: string): Day[] {
       d.cap >= MIN_CAP &&
       d.date >= input.startDate &&
       // Race day is the race; the day before it and after it stay free.
-      (!event ||
-        d.date < shiftDate(event.date, -1) ||
-        d.date > shiftDate(event.date, input.eventHours >= 3 ? 3 : 1))
+      input.events.every(
+        (e) => d.date < shiftDate(e.date, -1) || d.date > shiftDate(e.date, e.hours >= 3 ? 3 : 1)
+      )
   )
 }
 
@@ -350,13 +397,12 @@ function pickedKind(input: EngineInput, d: Day, runCap: number): Choice | null {
   if (!pick) return null
   if (pick.type === "long") return { ...pick, role: "long" }
   if (!HARD.has(pick.type)) return { ...pick, role: "easy" }
-  const toEvent = input.event ? diffDays(d.date, input.event.date) : -1
   const harmful =
     d.cap < MIN_HARD ||
     (pick.sport === "run" && runCap < MIN_HARD) ||
     mustBeEasy(input, d.date) ||
     (d.date === input.today && input.readiness === "low") ||
-    (toEvent >= 0 && toEvent < 3)
+    isBeforeRace(input, d.date)
   return harmful
     ? { sport: pick.sport, type: "endurance", role: "easy" }
     : { ...pick, role: "hard" }
@@ -371,7 +417,7 @@ function sessionKind(
   cap: number,
   runCap: number
 ): { sport: WorkoutSport; type: WorkoutType } {
-  const sport = sportFor(input, w.index, role, n)
+  const sport = sportFor(input, w, role, n)
   if (w.phase === "recovery") return { sport, type: "recovery" }
   if (role === "long") {
     const brickPhase = w.phase === "build" || w.phase === "peak"
@@ -383,7 +429,7 @@ function sessionKind(
   if (role === "easy" || (sport === "run" && runCap < MIN_HARD)) return { sport, type: "endurance" }
   const types = hardTypes(input, w)
   const type = types[(w.index + n) % types.length]
-  return { sport, type: type === "race_pace" && !input.event ? "threshold" : type }
+  return { sport, type: type === "race_pace" && !w.event ? "threshold" : type }
 }
 
 /**
@@ -403,6 +449,10 @@ function pickOpenDays(input: EngineInput, days: Day[], count: number, open: Day[
   return pickDays(candidates, Math.max(total, candidates.filter((d) => d.forced).length))
 }
 
+/** At least 10 m of climbing per km. */
+const isHilly = (e: PlanEvent) =>
+  (e.elevationM ?? 0) >= 10 * (e.distanceKm ?? Number.POSITIVE_INFINITY)
+
 /** Easy-session length this week had on its first day: re-planning must not make sessions longer. */
 const originalLength = (c: WeekContext) =>
   planWeek({
@@ -418,14 +468,17 @@ const originalLength = (c: WeekContext) =>
     },
   }).easyMinutes
 
-function raceDay(input: EngineInput, event: PlanEvent, zone: number): DraftWorkout {
-  const minutes = Math.round(input.eventHours * 60)
+/** Zone an event is raced in; the longest ones are raced easier still. */
+const raceZone = (event: EngineEvent | null) => (event && event.hours <= 1.5 ? 4 : 3)
+
+function raceDay(input: EngineInput, event: EngineEvent): DraftWorkout {
+  const minutes = Math.round(event.hours * 60)
   const steps = buildSteps({
     type: "event",
     sport: event.sport,
     minutes,
     level: input.level,
-    raceZone: input.eventHours > 5 ? 2 : zone,
+    raceZone: event.hours > 5 ? 2 : raceZone(event),
   })
   return {
     date: event.date,
@@ -445,9 +498,11 @@ function planWeek(c: WeekContext): {
   easyMinutes: number
 } {
   const { input, outline: w } = c
-  const { event, today } = input
+  const { today } = input
+  const { event } = w
   const current = c.ahead === 0
-  const eventInWeek = event && mondayOf(event.date) === w.start ? event : null
+  const races = input.events.filter((e) => mondayOf(e.date) === w.start)
+  const eventInWeek = races.length > 0
   const days = trainingDays(input, w.start)
   // Frequency follows the full week, not the reduced one: tapering cuts minutes, not sessions.
   const count = Math.min(maxSessions(input, w), Math.max(2, Math.ceil(c.fullTarget / 40)))
@@ -474,7 +529,7 @@ function planWeek(c: WeekContext): {
     ...(current ? input.hardDates.filter((d) => d >= w.start) : []),
     ...pickedDays("hard"),
   ]
-  const quota = hardQuota(input, w, chosen.length, eventInWeek !== null) - hardDone.length
+  const quota = hardQuota(input, w, chosen.length, eventInWeek) - hardDone.length
   const hardDays = pickHard(
     free.filter(
       (d) =>
@@ -483,14 +538,14 @@ function planWeek(c: WeekContext): {
         d.date !== longDay &&
         !mustBeEasy(input, d.date) &&
         !(d.date === today && input.readiness === "low") &&
-        (!event || d.date > event.date || diffDays(d.date, event.date) >= 3)
+        !isBeforeRace(input, d.date)
     ),
     Math.max(0, quota),
     longDay,
     [...c.hardBefore, ...hardChoices(input)]
   )
 
-  const taper = event ? taperDays(input.eventHours) : 0
+  const taper = event ? taperDays(event.hours) : 0
   const toEvent = (date: string) => (event ? diffDays(date, event.date) : Number.POSITIVE_INFINITY)
   const inTaper = (date: string) => toEvent(date) >= 0 && toEvent(date) <= taper
   const used = { long: 0, hard: hardDone.length, easy: 0 }
@@ -524,7 +579,7 @@ function planWeek(c: WeekContext): {
     return { ...d, role, sport: kind.sport, type, reason }
   })
 
-  const raceZone = input.eventHours <= 1.5 ? 4 : 3
+  const hilly = event?.sport === "ride" && isHilly(event)
   const draft = (s: Slot, x: number, tapered = true): DraftWorkout => {
     const share = tapered && inTaper(s.date) ? taperShare(toEvent(s.date), taper) : 1
     const full = slotMinutes(s, x, runCap)
@@ -536,7 +591,9 @@ function planWeek(c: WeekContext): {
       sport: s.sport,
       minutes,
       level: input.level,
-      raceZone,
+      raceZone: raceZone(event),
+      variant: w.index,
+      hilly,
       fastFinish: w.phase === "peak",
     })
     const capped =
@@ -576,7 +633,7 @@ function planWeek(c: WeekContext): {
   if (current && today > w.start) x = Math.min(x, originalLength(c))
   const workouts = remaining.map((s) => draft(s, x))
 
-  if (eventInWeek && open(eventInWeek)) workouts.push(raceDay(input, eventInWeek, raceZone))
+  workouts.push(...races.filter(open).map((e) => raceDay(input, e)))
   return {
     workouts,
     hard: workouts.filter((x) => HARD.has(x.type)).map((x) => x.date),
@@ -610,7 +667,7 @@ function withRestDays(input: EngineInput, workouts: DraftWorkout[]): DraftWorkou
 export function buildPlan(
   input: EngineInput,
   days = WINDOW_DAYS
-): { workouts: DraftWorkout[]; weeks: PlanWeek[] } {
+): { workouts: DraftWorkout[]; weeks: PlannedWeek[] } {
   const thisMonday = mondayOf(input.today)
   const until = shiftDate(thisMonday, 7 * (OPEN_WEEKS - 1))
   const all = outline(input, until)
@@ -618,26 +675,29 @@ export function buildPlan(
   let reference = fitness
   let hardBefore = input.hardDates
   const workouts: DraftWorkout[] = []
-  const weeks: PlanWeek[] = []
+  const weeks: PlannedWeek[] = []
   for (const w of all.filter((o) => o.start >= thisMonday)) {
     const ahead = diffDays(thisMonday, w.start) / 7
-    const fullTarget =
-      Math.max(MIN_WEEK_LOAD, reference * 7 * weekFactor(input, w)) * input.feedback
+    const fullTarget = weekTarget(input, w, reference)
     const target = w.recovery ? fullTarget * RECOVERY_WEEK : fullTarget
     const week = planWeek({ input, outline: w, ahead, target, fullTarget, hardBefore })
     workouts.push(...week.workouts)
     const planned = week.workouts.reduce((s, x) => s + x.load, 0)
     const load = planned + (ahead === 0 ? input.doneLoad : 0)
+    // Expected fitness after the week (42-day average); a lighter week does not lower the reference.
+    // A race counts as a normal day: one 24-hour event must not raise the plan behind it.
+    const races = week.workouts.filter((x) => x.type === "event").reduce((s, x) => s + x.load, 0)
+    const training = Math.max(load - races, Math.min(load, fitness * 7))
+    fitness = training / 7 + (fitness - training / 7) * (41 / 42) ** 7
+    reference = Math.max(reference * 0.98, fitness)
     weeks.push({
       start: w.start,
       phase: w.phase,
       recovery: w.recovery,
       load: Math.round(load),
-      minutes: week.workouts.reduce((s, x) => s + x.minutes, 0),
+      minutes: week.workouts.filter((x) => x.type !== "event").reduce((s, x) => s + x.minutes, 0),
+      fitness: Math.round(fitness * 10) / 10,
     })
-    // Expected fitness after the week (42-day average); a lighter week does not lower the reference.
-    fitness = load / 7 + (fitness - load / 7) * (41 / 42) ** 7
-    reference = Math.max(reference * 0.98, fitness)
     hardBefore = [...hardBefore, ...week.hard].slice(-7)
   }
   const end = shiftDate(input.today, days)

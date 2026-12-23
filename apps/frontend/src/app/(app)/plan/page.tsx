@@ -1,11 +1,12 @@
 "use client"
 
 import { PageHeader } from "@/components/page-header"
+import { FtpCard } from "@/components/training/ftp-card"
+import { GoalsCard, LevelCard } from "@/components/training/goals-card"
 import { PlanChanges } from "@/components/training/plan-changes"
 import { PlanSetup } from "@/components/training/plan-setup"
 import { PlanTimeline } from "@/components/training/plan-timeline"
 import { TimeOffCard } from "@/components/training/time-off"
-import { EventLine } from "@/components/training/today-card"
 import { WeekList } from "@/components/training/week-list"
 import { DayDialog, SourceLinks } from "@/components/training/workout-dialog"
 import { Button } from "@/components/ui/button"
@@ -85,23 +86,21 @@ function Plan({ plan }: Readonly<{ plan: PlanView }>) {
           <WeekList start={today} plan={plan} onOpen={setDay} />
           <p className="pt-2 text-xs text-muted-foreground">{t.plan.nextDaysHint}</p>
         </Card>
+        <LevelCard plan={plan} t={t} locale={locale} />
         <Card className="sm:p-5">
           <h2 className="font-semibold">{t.plan.course}</h2>
           <p className="mb-3 text-xs text-muted-foreground">{t.plan.courseHint}</p>
-          <PlanTimeline weeks={plan.weeks} t={t} locale={locale} />
+          <PlanTimeline plan={plan} t={t} locale={locale} />
         </Card>
       </div>
       <div className="space-y-3">
-        <Card>
-          {plan.event ? (
-            <EventLine event={plan.event} t={t} />
-          ) : (
-            <>
-              <p className="font-semibold">{t.plan.goal[plan.goal]}</p>
-              <p className="text-xs text-muted-foreground">{t.plan.goalHint[plan.goal]}</p>
-            </>
-          )}
-        </Card>
+        <GoalsCard plan={plan} t={t} locale={locale} />
+        {plan.sport !== "run" && (
+          <Card className="space-y-3">
+            <h2 className="font-semibold">{t.plan.ftp.title}</h2>
+            <FtpCard />
+          </Card>
+        )}
         <TimeOffCard plan={plan} />
         <HowItWorks />
       </div>

@@ -21,7 +21,9 @@ import {
 import {
   type Athlete,
   type Session,
+  THRESHOLD_DAYS,
   type Thresholds,
+  estimateFtp,
   loadAthlete,
   riegel,
   shiftDate,
@@ -31,6 +33,7 @@ import { type LoadDay, loadSeries, sessionLoad } from "../training-load.js"
 import { loadWellness } from "../wellness.js"
 import {
   type DraftWorkout,
+  type EngineEvent,
   type EngineInput,
   WINDOW_DAYS,
   buildPlan,
@@ -38,11 +41,11 @@ import {
   mondayOf,
   outline,
 } from "./engine.js"
+import { goalLevels, levelOf } from "./level.js"
 import { HARD, easyRunPace, withTargets } from "./workouts.js"
 
 /** Expected race duration; without data a cautious middle value. */
-export function eventHours(event: PlanEvent | null, t: Thresholds): number {
-  if (!event) return 2
+export function eventHours(event: PlanEvent, t: Thresholds): number {
   if (event.durationHours) return event.durationHours
   const km = event.distanceKm
   if (!km) return 3
@@ -54,6 +57,13 @@ export function eventHours(event: PlanEvent | null, t: Thresholds): number {
   if (event.sport === "ride") return km / 28 + climb * 0.35
   return km / 19
 }
+
+/** The plan's events by date. Plans saved before there could be several only have `event`. */
+const planEvents = (plan: Pick<TrainingPlan, "event" | "events">): PlanEvent[] =>
+  plan.events.length === 0 && plan.event ? [plan.event] : plan.events
+
+const engineEvents = (plan: TrainingPlan, t: Thresholds): EngineEvent[] =>
+  planEvents(plan).map((e) => ({ ...e, hours: eventHours(e, t) }))
 
 /** Hard = threshold-like average load, or at least 10 minutes in heart-rate zones 4–5. */
 export function wasHard(s: Session, load: number): boolean {
@@ -115,7 +125,7 @@ export function engineInput(opts: {
     goal: plan.goal,
     level: plan.level,
     availability: plan.availability,
-    event: plan.event,
+    events: engineEvents(plan, thresholds),
     dayChanges: plan.dayChanges,
     timeOff: plan.timeOff,
     startDate: plan.startDate,
@@ -132,7 +142,6 @@ export function engineInput(opts: {
     hardDates: [...hard].sort((a, b) => a.localeCompare(b)),
     runCap: runCapMinutes(sessions, today, thresholds),
     feedback: feedbackFactor(rated.map((w) => w.rating as number)),
-    eventHours: eventHours(plan.event, thresholds),
   }
 }
 
@@ -211,22 +220,38 @@ const DAY = 86_400_000
 export const isNow = (date: string) =>
   Math.abs(Date.parse(`${date}T12:00:00Z`) - Date.now()) < 1.75 * DAY
 
-/** Load and planned load of the weeks before this one, for the plan timeline. */
-function pastWeeks(
-  plan: TrainingPlan,
-  hours: number,
-  series: LoadDay[],
-  today: string
-): PlanWeek[] {
-  const monday = mondayOf(today)
-  return outline({ ...plan, eventHours: hours }, monday)
+const PLAN_DISCIPLINES = new Set(["run", "ride", "swim"])
+
+/** Minutes trained in the week from `start`, without the events themselves. */
+export function trainedMinutes(sessions: Session[], start: string, events: PlanEvent[]): number {
+  const end = shiftDate(start, 7)
+  const races = new Set(events.map((e) => e.date))
+  const seconds = sessions
+    .filter(
+      (s) => s.date >= start && s.date < end && PLAN_DISCIPLINES.has(s.sport) && !races.has(s.date)
+    )
+    .reduce((sum, s) => sum + s.seconds, 0)
+  return Math.round(seconds / 60)
+}
+
+/** What was done in the weeks before this one, for the plan timeline. */
+function pastWeeks(input: EngineInput, sessions: Session[], series: LoadDay[]): PlanWeek[] {
+  const monday = mondayOf(input.today)
+  return outline(input, monday)
     .filter((w) => w.start < monday)
     .map((w) => {
       const end = shiftDate(w.start, 7)
-      const load = series
-        .filter((d) => d.date >= w.start && d.date < end)
-        .reduce((s, d) => s + d.load, 0)
-      return { start: w.start, phase: w.phase, recovery: w.recovery, load, minutes: 0 }
+      const days = series.filter((d) => d.date >= w.start && d.date < end)
+      const minutes = trainedMinutes(sessions, w.start, input.events)
+      return {
+        start: w.start,
+        phase: w.phase,
+        recovery: w.recovery,
+        load: days.reduce((s, d) => s + d.load, 0),
+        minutes,
+        doneMinutes: minutes,
+        fitness: days.at(-1)?.ctl ?? 0,
+      }
     })
 }
 
@@ -247,7 +272,15 @@ export async function loadOverview(db: DB, userId: string, today: string): Promi
   const load = last ? { atl: last.atl, ctl: last.ctl, tsb: last.tsb } : null
   // Yesterday's form: a session done today must not lower the readiness it was based on.
   const readiness = assessReadiness(wellness, today, series.at(-2)?.tsb ?? null)
-  if (!plan) return { readiness, load, plan: null }
+  const ftp: Overview["ftp"] = {
+    value: athlete.thresholds.ftp?.value ?? null,
+    source: athlete.thresholds.ftp?.source ?? null,
+    estimate: estimateFtp(
+      athlete.sessions.filter((s) => s.date >= shiftDate(today, -THRESHOLD_DAYS))
+    ),
+    weightKg: athlete.profile?.weightKg ?? null,
+  }
+  if (!plan) return { readiness, load, ftp, plan: null }
 
   const input = engineInput({
     plan,
@@ -280,26 +313,41 @@ export async function loadOverview(db: DB, userId: string, today: string): Promi
       steps: withTargets(w.steps, w.sport, athlete.thresholds),
     }
   })
+  const done = trainedMinutes(athlete.sessions, mondayOf(today), input.events)
+  const weeks = built.weeks.map((w, i) => {
+    const doneMinutes = i === 0 ? done : 0
+    return { ...w, minutes: w.minutes + doneMinutes, doneMinutes }
+  })
+  const fitness = load?.ctl ?? 0
+  const events = goalLevels(input.events, plan.level, weeks, today, fitness)
   return {
     readiness,
     load,
+    ftp,
     plan: {
       sport: plan.sport,
       goal: plan.goal,
       level: plan.level,
       availability: plan.availability,
-      event: plan.event,
+      events,
+      fitnessLevel: {
+        current: levelOf(fitness),
+        outlook: levelOf(Math.max(fitness, ...weeks.map((w) => w.fitness))),
+      },
       dayChanges: plan.dayChanges,
       timeOff: plan.timeOff,
       changes,
       startDate: plan.startDate,
       workouts,
-      weeks: [...pastWeeks(plan, input.eventHours, series, today), ...built.weeks],
+      weeks: [...pastWeeks(input, athlete.sessions, series), ...weeks],
     },
   }
 }
 
-/** Creates or changes the plan. Past workouts stay; phases only restart when the goal changes. */
+/**
+ * Creates or changes the plan. Past workouts and events stay; phases only restart when the sport, the
+ * goal or the next event changes.
+ */
 export async function createPlan(db: DB, userId: string, body: CreatePlan): Promise<void> {
   const { date, ...plan } = body
   await db.transaction(async (tx) => {
@@ -308,10 +356,16 @@ export async function createPlan(db: DB, userId: string, body: CreatePlan): Prom
       .from(trainingPlans)
       .where(eq(trainingPlans.userId, userId))
       .for("update")
-    const same =
-      old?.sport === plan.sport && old.goal === plan.goal && old.event?.date === plan.event?.date
+    const goalKept = old?.sport === plan.sport && old.goal === plan.goal
+    const before = goalKept ? planEvents(old) : []
+    const past = before.filter((e) => e.date <= date)
+    const next = before.find((e) => e.date > date)
+    // After a finished event the weeks count from there, so the start can stay.
+    const same = goalKept && (past.length > 0 || next?.date === plan.events[0]?.date)
     const row = {
       ...plan,
+      event: null,
+      events: [...past, ...plan.events],
       startDate: same ? old.startDate : date,
       dayChanges: old?.dayChanges ?? {},
       builtFor: null,

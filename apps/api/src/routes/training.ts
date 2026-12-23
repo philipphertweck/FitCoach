@@ -3,6 +3,7 @@ import {
   DayChangeSchema,
   EventInputSchema,
   FeelingSchema,
+  FtpSchema,
   SetTimeOffSchema,
 } from "@fitcoach/shared"
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod"
@@ -10,6 +11,7 @@ import { z } from "zod"
 import { db } from "../db/index.js"
 import { authMiddleware } from "../middleware/auth.js"
 import { loadAnalysis } from "../services/analysis.js"
+import { saveFtp } from "../services/athlete.js"
 import {
   deleteEvent,
   listEvents,
@@ -85,6 +87,15 @@ const trainingRoutes: FastifyPluginAsyncZod = async (fastify) /* NOSONAR */ => {
       const { date, feeling } = request.body
       await saveFeeling(db, request.user.sub, date, feeling)
       return loadOverview(db, request.user.sub, date)
+    }
+  )
+
+  fastify.put(
+    "/training/ftp",
+    { schema: { body: FtpSchema.refine((b) => isNow(b.date), "Date must be today") } },
+    async (request) => {
+      await saveFtp(db, request.user.sub, request.body.watts)
+      return loadOverview(db, request.user.sub, request.body.date)
     }
   )
 

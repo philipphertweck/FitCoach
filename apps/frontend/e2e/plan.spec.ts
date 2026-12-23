@@ -22,7 +22,7 @@ test.describe("Plan setup", () => {
     await expect(page.getByText("Alpen Radtour")).toHaveCount(0)
     await page.getByLabel("Search events").fill("berlin")
     await page.getByRole("button", { name: /Berlin Marathon/ }).click()
-    await page.getByLabel("Monday").selectOption("45")
+    await page.getByLabel("Monday").fill("45")
     const body = await jsonBody(page, "/training/plan", "POST", () =>
       page.getByRole("button", { name: "Create plan" }).click()
     )
@@ -30,7 +30,7 @@ test.describe("Plan setup", () => {
       sport: "run",
       goal: "event",
       availability: [45, 60, 0, 60, 0, 90, 60],
-      event: { name: "Berlin Marathon", date: day(80), distanceKm: 42.2 },
+      events: [{ name: "Berlin Marathon", date: day(80), distanceKm: 42.2 }],
       date: day(0),
     })
     await expect(page.getByTestId("plan-timeline")).toBeVisible()
@@ -52,12 +52,50 @@ test.describe("Plan setup", () => {
     await expect(page.getByRole("button", { name: "Alpen Radtour: 24 h" })).toBeVisible()
     await page.getByRole("button", { name: "Alpen Radtour: 240 km · 2,960 m ↑" }).click()
     await expect(page.getByTestId("picked-event")).toContainText("240 km · 2,960 m ↑")
-    await page.getByRole("button", { name: "Choose another" }).click()
+    await page.getByRole("button", { name: "Take out of the plan: Alpen Radtour" }).click()
     await page.getByRole("button", { name: "Alpen Radtour: 24 h" }).click()
     const body = await jsonBody(page, "/training/plan", "POST", () =>
       page.getByRole("button", { name: "Create plan" }).click()
     )
-    expect(body.event).toMatchObject({ name: "Alpen Radtour", distanceKm: null, durationHours: 24 })
+    expect(body.events).toMatchObject([
+      { name: "Alpen Radtour", distanceKm: null, durationHours: 24 },
+    ])
+  })
+
+  test("several events in two sports become one plan, by date", async ({ authedPage: page }) => {
+    await page.getByText("Run + ride", { exact: true }).click()
+    await page.getByRole("button", { name: "Alpen Radtour: 65 km · 780 m ↑" }).click()
+    await page.getByRole("button", { name: /Berlin Marathon/ }).click()
+    await expect(page.getByTestId("picked-event")).toHaveCount(2)
+    const body = await jsonBody(page, "/training/plan", "POST", () =>
+      page.getByRole("button", { name: "Create plan" }).click()
+    )
+    expect(body.events.map((e: { name: string }) => e.name)).toEqual([
+      "Berlin Marathon",
+      "Alpen Radtour",
+    ])
+  })
+
+  test("another distance of a listed event can be entered", async ({ authedPage: page }) => {
+    await page.getByRole("button", { name: /Berlin Marathon/ }).click()
+    await page.getByLabel("Distance (km): Berlin Marathon").fill("21.1")
+    const body = await jsonBody(page, "/training/plan", "POST", () =>
+      page.getByRole("button", { name: "Create plan" }).click()
+    )
+    expect(body.events).toMatchObject([{ name: "Berlin Marathon", distanceKm: 21.1 }])
+  })
+
+  test("a template fills the week and every day can be changed", async ({ authedPage: page }) => {
+    const total = page.getByTestId("week-total")
+    await expect(total).toHaveText("4.5 h a week on 4 days")
+    await page.getByRole("button", { name: "8 h", exact: true }).click()
+    await expect(total).toHaveText("8 h a week on 5 days")
+    await expect(page.getByLabel("Saturday")).toHaveValue("180")
+    // 15 minutes are no session: the arrow key goes straight to half an hour and back.
+    await page.getByLabel("Monday").press("ArrowRight")
+    await expect(page.getByLabel("Monday")).toHaveValue("30")
+    await page.getByLabel("Monday").press("ArrowLeft")
+    await expect(page.getByLabel("Monday")).toHaveValue("0")
   })
 
   test("a goal without event needs no event", async ({ authedPage: page }) => {
@@ -65,12 +103,12 @@ test.describe("Plan setup", () => {
     const body = await jsonBody(page, "/training/plan", "POST", () =>
       page.getByRole("button", { name: "Create plan" }).click()
     )
-    expect(body).toMatchObject({ goal: "base", event: null })
+    expect(body).toMatchObject({ goal: "base", events: [] })
   })
 
   test("needs two training days", async ({ authedPage: page }) => {
     await page.getByText("Build a base").click()
-    for (const d of ["Tuesday", "Thursday", "Saturday"]) await page.getByLabel(d).selectOption("0")
+    for (const d of ["Tuesday", "Thursday", "Saturday"]) await page.getByLabel(d).fill("0")
     await expect(page.getByText("Choose at least two training days.")).toBeVisible()
     await expect(page.getByRole("button", { name: "Create plan" })).toBeDisabled()
   })
@@ -148,6 +186,85 @@ test.describe("Active plan", () => {
     await expect(dialog.getByRole("link", { name: /Wang et al. 2023/ })).toBeVisible()
     await page.keyboard.press("Escape")
     await expect(dialog).toBeHidden()
+  })
+
+  test("workout explains how to ride it, with cadence, and what to eat", async ({
+    authedPage: page,
+  }) => {
+    const climb = { low: 60, high: 75 }
+    await mockGet(
+      page,
+      /\/training\/overview\?/,
+      overview({
+        sport: "ride",
+        type: "tempo",
+        minutes: 90,
+        steps: [
+          { kind: "warmup", minutes: 30, zone: 2, cadence: { low: 85, high: 95 } },
+          { kind: "work", minutes: 15, zone: 3, repeat: 3, cadence: climb },
+          { kind: "rest", minutes: 5, zone: 1, repeat: 3 },
+        ],
+      })
+    )
+    await page.goto("/plan")
+    await page.getByTestId(`day-${day(0)}`).click()
+    const dialog = page.getByTestId("day-dialog")
+    await expect(dialog).toContainText("60–75 rpm")
+    await expect(dialog).toContainText("steady, full sentences only")
+    const how = page.getByTestId("how-to")
+    await expect(how).toContainText("low cadence")
+    await expect(how).toContainText("up to 30 g")
+    await dialog.getByText("Sources").click()
+    await expect(dialog.getByRole("link", { name: /Hansen/ })).toBeVisible()
+  })
+
+  test("shows level, hours to the goal and every event", async ({ authedPage: page }) => {
+    const o = overview()
+    if (o.plan) {
+      const [marathon] = o.plan.events
+      o.plan.events = [
+        { ...marathon, name: "Spring Run", date: day(-5), expectedLevel: null },
+        marathon,
+        { ...marathon, name: "Autumn Half", date: day(200) },
+      ]
+    }
+    await mockGet(page, /\/training\/overview\?/, o)
+    await page.goto("/plan")
+    const goals = page.getByTestId("goals-card").getByRole("listitem")
+    await expect(goals).toHaveCount(3)
+    await expect(goals.first()).toContainText("Done")
+    const level = page.getByTestId("level-card")
+    await expect(level).toContainText("5.4")
+    await expect(level).toContainText("Level 6.4 takes about 6 h a week")
+    await expect(page.getByTestId("hours-left")).toHaveText(
+      "6.5 h of training to go until Test Marathon, 4 h a week on average."
+    )
+    await expect(page.getByTestId("week-details")).toContainText("5 h · 1.5 h done")
+    await page.getByTestId("plan-timeline").getByRole("button").last().click()
+    await expect(page.getByTestId("week-details")).toContainText("3 h · Taper")
+    await page.goto("/")
+    await expect(page.getByTestId("today-card")).toContainText("Then: Autumn Half")
+  })
+
+  test("FTP can be entered or taken from the estimate", async ({ authedPage: page }) => {
+    const ride = overview()
+    if (ride.plan) ride.plan.sport = "ride"
+    await mockGet(page, /\/training\/overview\?/, ride)
+    await mockPut(page, "/training/ftp", {
+      ...ride,
+      ftp: { ...ride.ftp, value: 241, source: "estimated" },
+    })
+    await page.goto("/plan")
+    const card = page.getByTestId("ftp-card")
+    await expect(card).toContainText("260 W 3.7 W/kg · your value")
+    await expect(card.getByRole("button", { name: "Save" })).toBeDisabled()
+    await card.getByLabel("Your FTP in watts").fill("270")
+    const own = await jsonBody(page, "/training/ftp", "PUT", () =>
+      card.getByRole("button", { name: "Save" }).click()
+    )
+    expect(own).toEqual({ watts: 270, date: day(0) })
+    await expect(card).toContainText("241 W 3.4 W/kg · estimated")
+    await expect(card.getByRole("button", { name: "Use the estimate" })).toHaveCount(0)
   })
 
   test("less time on a day is sent and the new plan shown", async ({ authedPage: page }) => {

@@ -3,39 +3,38 @@
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Segmented } from "@/components/ui/segmented"
 import { api } from "@/lib/api"
 import { useI18n } from "@/lib/i18n/client"
 import { addDays, formatDay } from "@/lib/training"
 import { localDate } from "@/lib/utils"
-import type {
-  EventInput,
-  EventSport,
-  PlanEvent,
-  PlanSport,
-  RaceEvent,
-  RaceOption,
+import {
+  type EventInput,
+  type EventSport,
+  MAX_PLAN_EVENTS,
+  PLAN_SPORTS,
+  type PlanEvent,
+  type PlanSport,
+  type RaceEvent,
+  type RaceOption,
 } from "@fitcoach/shared"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ChevronDown, Trash2 } from "lucide-react"
+import { ChevronDown, Trash2, X } from "lucide-react"
 import { useState } from "react"
 
 const SHOWN = 6
-const SPORTS: Record<PlanSport, EventSport[]> = {
-  run: ["run"],
-  ride: ["ride"],
-  run_ride: ["run", "ride"],
-  triathlon: ["triathlon"],
-}
-export const fitsPlan = (event: PlanEvent, sport: PlanSport) => SPORTS[sport].includes(event.sport)
+export const fitsPlan = (event: PlanEvent, sport: PlanSport) =>
+  PLAN_SPORTS[sport].includes(event.sport)
 
+/** The goals of a plan, one after the other by date. One event per day: a second one replaces it. */
 export function EventPicker({
   sport,
   value,
   onChange,
 }: Readonly<{
   sport: PlanSport
-  value: PlanEvent | null
-  onChange: (e: PlanEvent | null) => void
+  value: PlanEvent[]
+  onChange: (e: PlanEvent[]) => void
 }>) {
   const { t, locale } = useI18n()
   const s = t.plan.setup
@@ -53,7 +52,12 @@ export function EventPicker({
   const pick = (
     { name, sport: sp, date: d }: PlanEvent,
     { distanceKm, elevationM, durationHours }: RaceOption
-  ) => onChange({ name, sport: sp, date: d, distanceKm, elevationM, durationHours })
+  ) => {
+    const event = { name, sport: sp, date: d, distanceKm, elevationM, durationHours }
+    const others = value.filter((e) => e.date !== d)
+    onChange([...others, event].sort((a, b) => a.date.localeCompare(b.date)))
+    setQuery("")
+  }
 
   const route = (o: RaceOption) =>
     [
@@ -73,36 +77,76 @@ export function EventPicker({
       .filter(Boolean)
       .join(" · ")
 
-  if (value)
-    return (
-      <div
-        data-testid="picked-event"
-        className="flex items-center gap-3 rounded-2xl bg-primary/10 p-4"
-      >
-        <span className="min-w-0 flex-1">
-          <span className="block font-semibold">{value.name}</span>
-          <span className="block text-xs text-muted-foreground">{details(value)}</span>
-        </span>
-        <Button type="button" variant="secondary" size="sm" onClick={() => onChange(null)}>
-          {s.change}
-        </Button>
-      </div>
-    )
-
   const needle = query.trim().toLowerCase()
   const matches = (data?.events ?? []).filter(
     (e) =>
       e.date > date &&
+      !value.some((v) => v.date === e.date && v.name === e.name) &&
       e.date <= addDays(date, 730) &&
       [e.name, e.location, e.country].some((x) => x?.toLowerCase().includes(needle))
   )
   const found = matches.filter((e) => fitsPlan(e, sport))
   const elsewhere = needle ? matches.find((e) => !fitsPlan(e, sport)) : undefined
   const none = elsewhere ? s.otherSport(elsewhere.name, t.plan.sport[elsewhere.sport]) : s.noneFound
+  const picked = value.length > 0 && (
+    <ol className="space-y-2">
+      {value.map((e, i) => (
+        <li
+          key={e.date}
+          data-testid="picked-event"
+          className="flex items-center gap-3 rounded-2xl bg-primary/10 p-3"
+        >
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold tabular-nums text-primary-foreground">
+            {i + 1}
+          </span>
+          <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold">{e.name}</span>
+              <span className="block text-xs text-muted-foreground">
+                {t.plan.sport[e.sport]} · {details(e)}
+              </span>
+            </span>
+            {!e.durationHours && (
+              <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+                <Input
+                  type="number"
+                  min="0"
+                  max="2000"
+                  step="any"
+                  aria-label={`${s.distance}: ${e.name}`}
+                  defaultValue={e.distanceKm ?? ""}
+                  // The climbing of the listed route does not fit another distance.
+                  onChange={(x) => {
+                    const distanceKm = Number(x.target.value) || null
+                    onChange(
+                      value.map((v) => (v === e ? { ...v, distanceKm, elevationM: null } : v))
+                    )
+                  }}
+                  className="h-9 w-20 bg-card text-right tabular-nums"
+                />
+                km
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            aria-label={`${s.unpick}: ${e.name}`}
+            onClick={() => onChange(value.filter((x) => x !== e))}
+            className="rounded-full p-2 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </li>
+      ))}
+    </ol>
+  )
+  if (value.length >= MAX_PLAN_EVENTS) return picked
   return (
     <div className="space-y-3">
+      <p className="text-sm text-muted-foreground">{s.eventsHint}</p>
+      {picked}
       <div className="space-y-1">
-        <Label htmlFor="event-search">{s.search}</Label>
+        <Label htmlFor="event-search">{value.length ? s.searchMore : s.search}</Label>
         <Input
           id="event-search"
           type="search"
@@ -161,7 +205,7 @@ export function EventPicker({
       {found.length > SHOWN && (
         <p className="text-xs text-muted-foreground">{s.more(found.length - SHOWN)}</p>
       )}
-      <OwnEvent sport={SPORTS[sport][0]} onSaved={(e) => pick(e, e)} />
+      <OwnEvent key={sport} sports={PLAN_SPORTS[sport]} onSaved={(e) => pick(e, e)} />
       <p className="text-xs text-muted-foreground">
         {s.attribution}{" "}
         <a
@@ -181,13 +225,14 @@ export function EventPicker({
 const EMPTY = { name: "", date: "", distance: "", elevation: "", url: "" }
 
 function OwnEvent({
-  sport,
+  sports,
   onSaved,
-}: Readonly<{ sport: EventSport; onSaved: (e: EventInput) => void }>) {
+}: Readonly<{ sports: EventSport[]; onSaved: (e: EventInput) => void }>) {
   const { t } = useI18n()
   const s = t.plan.setup
   const qc = useQueryClient()
   const [form, setForm] = useState(EMPTY)
+  const [sport, setSport] = useState(sports[0])
   const set = (key: keyof typeof EMPTY) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm((f) => ({ ...f, [key]: e.target.value }))
   const refresh = () => qc.invalidateQueries({ queryKey: ["events"] })
@@ -239,6 +284,15 @@ function OwnEvent({
         <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
       </summary>
       <div className="mt-3 grid grid-cols-2 gap-3">
+        {sports.length > 1 && (
+          <Segmented
+            aria-label={s.sport}
+            className="col-span-2 justify-self-start"
+            value={sport}
+            onChange={setSport}
+            options={sports.map((v) => ({ value: v, label: t.plan.sport[v] }))}
+          />
+        )}
         <div className="col-span-2 space-y-1">
           <Label htmlFor="event-url">{s.link}</Label>
           <div className="flex gap-2">

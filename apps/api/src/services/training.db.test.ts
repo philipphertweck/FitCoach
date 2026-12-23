@@ -6,7 +6,7 @@ import postgres from "postgres"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import * as schema from "../db/schema.js"
 import { loadAnalysis } from "./analysis.js"
-import { shiftDate } from "./athlete.js"
+import { saveFtp, shiftDate } from "./athlete.js"
 import { deleteEvent, listEvents, saveEvents } from "./events.js"
 import {
   changeDay,
@@ -30,7 +30,7 @@ describe.skipIf(!url)("training with a real database", () => {
     goal: "base",
     level: "recreational",
     availability: [60, 60, 60, 60, 60, 90, 90],
-    event: null,
+    events: [],
     date: today,
   }
   let userId = ""
@@ -170,6 +170,65 @@ describe.skipIf(!url)("training with a real database", () => {
     await createPlan(db, userId, { ...plan, goal: "faster" })
     expect((await overview()).plan?.startDate).toBe(today)
     await createPlan(db, userId, plan)
+  })
+
+  it("trains for one event after the other and keeps the ones that are over", async () => {
+    const race = (days: number, name: string) => ({
+      name,
+      sport: "run" as const,
+      date: shiftDate(today, days),
+      distanceKm: 21.1,
+      elevationM: null,
+    })
+    const goal = { ...plan, goal: "event" as const }
+    await createPlan(db, userId, { ...goal, events: [race(30, "A"), race(90, "B")] })
+    const first = (await overview()).plan
+    expect(first?.events.map((e) => e.name)).toEqual(["A", "B"])
+    expect(first?.events[0].targetLevel).toBeGreaterThan(1)
+    expect(first?.weeks.at(-1)?.phase).toBe("recovery")
+
+    // A is over: changing the plan keeps it and its start.
+    const startDate = shiftDate(today, -40)
+    await db
+      .update(schema.trainingPlans)
+      .set({ startDate, events: [race(-3, "A"), race(90, "B")] })
+      .where(eq(schema.trainingPlans.userId, userId))
+    await createPlan(db, userId, { ...goal, events: [race(60, "C"), race(90, "B")] })
+    const next = (await overview()).plan
+    expect(next?.events.map((e) => [e.name, e.expectedLevel === null])).toEqual([
+      ["A", true],
+      ["C", false],
+      ["B", false],
+    ])
+    expect(next?.startDate).toBe(startDate)
+    expect(next?.weeks[0].minutes).toBeGreaterThan(0)
+    expect(next?.weeks[0].doneMinutes).toBe(next?.weeks[0].minutes)
+  })
+
+  it("still reads plans saved with a single event", async () => {
+    const event = {
+      name: "Old",
+      sport: "run" as const,
+      date: shiftDate(today, 50),
+      distanceKm: 10,
+      elevationM: null,
+    }
+    await db
+      .update(schema.trainingPlans)
+      .set({ event, events: [] })
+      .where(eq(schema.trainingPlans.userId, userId))
+    expect((await overview()).plan?.events.map((e) => e.name)).toEqual(["Old"])
+    await createPlan(db, userId, plan)
+    expect((await overview()).plan?.events).toEqual([])
+  })
+
+  it("uses the athlete's own FTP next to the estimate", async () => {
+    expect((await overview()).ftp).toMatchObject({ value: 228, source: "estimated" })
+    await saveFtp(db, userId, 260)
+    const estimate = { watts: 228, date: shiftDate(today, -3) }
+    expect((await overview()).ftp).toMatchObject({ value: 260, source: "profile", estimate })
+    await saveFtp(db, userId, null)
+    expect((await overview()).ftp.source).toBe("estimated")
   })
 
   it("never rebuilds for another date and hides other users' data", async () => {

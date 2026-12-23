@@ -47,6 +47,26 @@ const REASON_SOURCES: Record<PlanReason, TrainingSource[]> = {
   run_cap: ["runSpike"],
 }
 
+/** Perceived effort from 1 to 10 of the main part. */
+const EFFORT: Record<WorkoutType, string> = {
+  recovery: "1–2",
+  endurance: "2–3",
+  long: "3–4",
+  tempo: "5–6",
+  threshold: "7–8",
+  vo2: "8–9",
+  race_pace: "5–8",
+  brick: "3–5",
+  event: "5–9",
+}
+
+/** Upper end of useful carbohydrate per hour in grams (Jeukendrup 2014); 0 for short sessions. */
+function carbsPerHour(minutes: number): number {
+  if (minutes >= 150) return 90
+  if (minutes >= 120) return 60
+  return minutes >= 75 ? 30 : 0
+}
+
 export function SourceLinks({ keys }: Readonly<{ keys: TrainingSource[] }>) {
   return (
     <ul className="space-y-1">
@@ -67,13 +87,14 @@ export function SourceLinks({ keys }: Readonly<{ keys: TrainingSource[] }>) {
   )
 }
 
-function target(s: Step, workout: PlanWorkout): string {
+function target(s: Step, workout: PlanWorkout, t: Dict): string[] {
   const swim = (s.discipline ?? workout.sport) === "swim"
   const parts: string[] = []
   if (s.power) parts.push(formatRange(s.power, "W"))
   if (s.pace) parts.push(formatPaceRange(s.pace, swim ? "/100 m" : "/km"))
   if (s.heartRate) parts.push(formatRange(s.heartRate, "bpm"))
-  return parts.join(" · ")
+  if (s.cadence) parts.push(formatRange(s.cadence, t.plan.rpm))
+  return parts
 }
 
 export function StepList({ workout, t }: Readonly<{ workout: PlanWorkout; t: Dict }>) {
@@ -91,8 +112,16 @@ export function StepList({ workout, t }: Readonly<{ workout: PlanWorkout; t: Dic
               {what}
             </span>
             <span className="text-right text-xs tabular-nums text-muted-foreground">
-              {t.plan.zone(s.zone)}
-              {target(s, workout) && ` · ${target(s, workout)}`}
+              <span className="block font-semibold text-foreground">
+                {t.plan.zone(s.zone)}: {t.plan.zoneFeel[s.zone as 1 | 2 | 3 | 4 | 5]}
+              </span>
+              <span className="flex flex-wrap justify-end gap-x-3">
+                {target(s, workout, t).map((x) => (
+                  <span key={x} className="whitespace-nowrap">
+                    {x}
+                  </span>
+                ))}
+              </span>
             </span>
           </li>
         )
@@ -115,7 +144,7 @@ export function DayDialog({
         <Dialog.Content
           data-testid="day-dialog"
           aria-describedby={undefined}
-          className="fixed inset-x-0 bottom-0 z-50 max-h-[88vh] overflow-y-auto rounded-t-[20px] bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-[560px] sm:max-w-[calc(100vw-2rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[20px] sm:p-5"
+          className="fixed inset-x-0 bottom-0 z-50 max-h-[88vh] overflow-y-auto rounded-t-[20px] bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-[640px] sm:max-w-[calc(100vw-2rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[20px] sm:p-5"
         >
           {day && <Body key={day} day={day} plan={plan} />}
           <Dialog.Close
@@ -147,14 +176,7 @@ function Body({ day, plan }: Readonly<{ day: string; plan: PlanView }>) {
           {workout ? t.plan.type[workout.type] : free}
         </Dialog.Title>
         <p className="text-sm text-muted-foreground">
-          {workout ? (
-            <span title={t.plan.loadHint}>
-              {t.plan.sport[workout.sport]} · {t.plan.minutes(workout.minutes)} · {t.plan.load}{" "}
-              {workout.load}
-            </span>
-          ) : (
-            freeHint
-          )}
+          {workout ? t.plan.sport[workout.sport] : freeHint}
         </p>
       </div>
       {workout && <WorkoutBody workout={workout} />}
@@ -168,18 +190,55 @@ function Body({ day, plan }: Readonly<{ day: string; plan: PlanView }>) {
 
 function WorkoutBody({ workout }: Readonly<{ workout: PlanWorkout }>) {
   const { t } = useI18n()
+  const d = t.plan.detail
+  const { sport, type, minutes } = workout
+  const climbing = workout.steps.some((s) => s.cadence && s.cadence.high < 80)
+  const carbs = type === "recovery" ? 0 : carbsPerHour(minutes)
+  const tips = [
+    ...d.how[type],
+    ...(sport === "triathlon" ? [] : [d.sport[sport]]),
+    ...(climbing ? [d.climbing] : []),
+    ...(carbs ? [d.fuel(carbs)] : []),
+  ]
+  const facts = [
+    { label: d.duration, value: t.plan.minutes(minutes) },
+    { label: t.plan.load, value: workout.load.toString(), title: t.plan.loadHint },
+    { label: d.effort, value: EFFORT[type] },
+  ]
   const sources = [
     ...new Set([
       ...TYPE_SOURCES[workout.type],
+      ...(climbing ? (["cadence"] as const) : []),
+      ...(carbs ? (["fuel"] as const) : []),
       ...(workout.reason ? REASON_SOURCES[workout.reason] : []),
     ]),
   ]
   return (
     <>
+      <dl className="grid grid-cols-3 gap-2">
+        {facts.map((f) => (
+          <div
+            key={f.label}
+            title={f.title}
+            className="flex flex-col-reverse justify-end rounded-xl bg-muted/50 p-3"
+          >
+            <dt className="text-xs text-muted-foreground">{f.label}</dt>
+            <dd className="text-lg font-bold tabular-nums">{f.value}</dd>
+          </div>
+        ))}
+      </dl>
       <StepChart steps={workout.steps} label={t.plan.type[workout.type]} />
       <section>
         <h3 className="text-sm font-semibold">{t.plan.stepsTitle}</h3>
         <StepList workout={workout} t={t} />
+      </section>
+      <section data-testid="how-to">
+        <h3 className="text-sm font-semibold">{d.title}</h3>
+        <ul className="mt-1 list-disc space-y-1.5 pl-5 text-sm leading-relaxed marker:text-primary">
+          {tips.map((tip) => (
+            <li key={tip}>{tip}</li>
+          ))}
+        </ul>
       </section>
       <section className="rounded-xl bg-muted/50 p-3 text-sm leading-relaxed">
         <h3 className="font-semibold">{t.plan.whyTitle}</h3>

@@ -15,6 +15,7 @@ import {
   formatPaceRange,
   formatRange,
   offKind,
+  upcomingEvents,
   useOverview,
 } from "@/lib/training"
 import { cn, localDate } from "@/lib/utils"
@@ -183,6 +184,7 @@ export function TodayCard({ enabled }: Readonly<{ enabled: boolean }>) {
     )
   if (!data) return <Skeleton className="h-72 w-full rounded-[20px]" />
   const { plan, readiness } = data
+  const goals = plan ? upcomingEvents(plan) : []
   return (
     <div data-testid="today-card" className="space-y-3">
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -207,9 +209,18 @@ export function TodayCard({ enabled }: Readonly<{ enabled: boolean }>) {
             </Link>
           </div>
           <WeekStrip workouts={plan.workouts} onOpen={setDay} />
-          {plan.event && (
+          {goals.length > 0 && (
             <div className="border-t border-border pt-3">
-              <EventLine event={plan.event} t={t} />
+              <EventLine event={goals[0]} t={t} />
+              {goals.length > 1 && (
+                <p className="mt-1 pl-8 text-xs text-muted-foreground">
+                  {t.plan.afterwards}{" "}
+                  {goals
+                    .slice(1)
+                    .map((e) => e.name)
+                    .join(" → ")}
+                </p>
+              )}
             </div>
           )}
           <DayDialog day={day} plan={plan} onClose={() => setDay(null)} />

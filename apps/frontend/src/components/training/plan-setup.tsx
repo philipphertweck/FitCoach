@@ -1,21 +1,21 @@
 "use client"
 
+import { AvailabilityEditor } from "@/components/training/availability"
 import { EventPicker, fitsPlan } from "@/components/training/event-picker"
+import { FtpCard } from "@/components/training/ftp-card"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { Label } from "@/components/ui/label"
 import { Segmented } from "@/components/ui/segmented"
 import { api } from "@/lib/api"
 import { useI18n } from "@/lib/i18n/client"
-import { addDays, formatDay, mondayOf, overviewKey } from "@/lib/training"
+import { overviewKey, upcomingEvents } from "@/lib/training"
 import { cn, localDate } from "@/lib/utils"
-import type { CreatePlan, Overview, PlanEvent, PlanView } from "@fitcoach/shared"
+import type { CreatePlan, Overview, PlanView } from "@fitcoach/shared"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { type ReactNode, useState } from "react"
 
 const SPORTS = ["run", "ride", "run_ride", "triathlon"] as const
 const GOALS = ["event", "base", "faster", "comeback", "maintain"] as const
-const TIMES = [0, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300]
 
 function Choice<T extends string>({
   name,
@@ -66,7 +66,7 @@ export function PlanSetup({
   plan,
   onDone,
 }: Readonly<{ plan: PlanView | null; onDone: () => void }>) {
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   const s = t.plan.setup
   const qc = useQueryClient()
   const date = localDate()
@@ -75,13 +75,13 @@ export function PlanSetup({
     goal: plan?.goal ?? "event",
     level: plan?.level ?? "recreational",
     availability: plan?.availability ?? [0, 60, 0, 60, 0, 90, 60],
-    event: plan?.event ?? null,
+    events: plan ? upcomingEvents(plan) : [],
   })
   const create = useMutation({
     mutationFn: () =>
       api.post<Overview>("/training/plan", {
         ...form,
-        event: form.goal === "event" ? form.event : null,
+        events: form.goal === "event" ? form.events : [],
         date,
       }),
     onSuccess: (o) => {
@@ -91,9 +91,7 @@ export function PlanSetup({
     },
   })
   const enoughDays = form.availability.filter((m) => m >= 20).length >= 2
-  const needsEvent = form.goal === "event" && !form.event
-  const setEvent = (event: PlanEvent | null) => setForm((f) => ({ ...f, event }))
-  const monday = mondayOf(date)
+  const needsEvent = form.goal === "event" && form.events.length === 0
   return (
     <Card className="space-y-7 sm:p-6" data-testid="plan-setup">
       <h2 className="text-xl font-bold tracking-tight">{s.title}</h2>
@@ -106,7 +104,7 @@ export function PlanSetup({
             setForm((f) => ({
               ...f,
               sport,
-              event: f.event && fitsPlan(f.event, sport) ? f.event : null,
+              events: f.events.filter((e) => fitsPlan(e, sport)),
             }))
           }
         />
@@ -125,42 +123,25 @@ export function PlanSetup({
       </Section>
       {form.goal === "event" && (
         <Section title={s.event}>
-          <EventPicker sport={form.sport} value={form.event} onChange={setEvent} />
+          <EventPicker
+            sport={form.sport}
+            value={form.events}
+            onChange={(events) => setForm((f) => ({ ...f, events }))}
+          />
         </Section>
       )}
       <Section title={s.time}>
         <p className="text-sm text-muted-foreground">{s.timeHint}</p>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-          {form.availability.map((minutes, i) => {
-            const day = formatDay(addDays(monday, i), locale, { weekday: "long" })
-            const id = `time-${i}`
-            return (
-              <div key={id} className="space-y-1">
-                <Label htmlFor={id}>{day}</Label>
-                <select
-                  id={id}
-                  value={minutes}
-                  onChange={(e) =>
-                    setForm((f) => ({
-                      ...f,
-                      availability: f.availability.map((m, j) =>
-                        j === i ? Number(e.target.value) : m
-                      ),
-                    }))
-                  }
-                  className="h-10 w-full rounded-xl border-0 bg-muted px-2 text-sm tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  {TIMES.map((m) => (
-                    <option key={m} value={m}>
-                      {m === 0 ? s.none : t.plan.minutes(m)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )
-          })}
-        </div>
+        <AvailabilityEditor
+          value={form.availability}
+          onChange={(availability) => setForm((f) => ({ ...f, availability }))}
+        />
       </Section>
+      {form.sport !== "run" && (
+        <Section title={t.plan.ftp.title}>
+          <FtpCard />
+        </Section>
+      )}
       <Section title={s.level}>
         <Segmented
           aria-label={s.level}

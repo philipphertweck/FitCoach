@@ -236,7 +236,7 @@ export const de: Dict = {
     endHint: "Deine Aktivitäten bleiben. Die geplanten Einheiten werden gelöscht.",
     cancel: "Abbrechen",
     course: "Planverlauf",
-    courseHint: "Geplante Belastung pro Woche. Sie passt sich an dein echtes Training an.",
+    courseHint: "Stunden pro Woche ohne die Events. Sie passen sich an dein echtes Training an.",
     nextDays: "Nächste 7 Tage",
     nextDaysHint:
       "Kannst du an einem Tag nicht? Tippe ihn an und wähle „Kann nicht“, dann werden die übrigen Tage neu geplant.",
@@ -258,18 +258,117 @@ export const de: Dict = {
       "Wochensteigerung, Zonen und Triathlon-Details sind gängige Erfahrungswerte aus dem Coaching.",
     disclaimer:
       "Kein medizinischer Rat. Frag bei Schmerzen oder Vorerkrankungen zuerst deine Ärztin oder deinen Arzt.",
+    goals: "Deine Ziele",
+    afterwards: "Danach:",
+    rpm: "U/min",
+    zoneFeel: {
+      1: "sehr locker",
+      2: "locker, du kannst dich unterhalten",
+      3: "zügig, nur noch ganze Sätze",
+      4: "hart, nur noch einzelne Worte",
+      5: "sehr hart, kein Sprechen",
+    },
+    detail: {
+      title: "So geht’s",
+      duration: "Dauer",
+      effort: "Anstrengung (1–10)",
+      how: {
+        recovery: ["Bleib so locker, dass es sich fast zu leicht anfühlt.", "Im Zweifel kürzer."],
+        endurance: [
+          "Halte die Intensität gleichmäßig, auch am Berg.",
+          "Wirst du schneller, ohne es zu wollen, nimm bewusst Tempo raus.",
+        ],
+        long: [
+          "Starte ruhiger als nötig. Am Ende solltest du noch etwas übrig haben.",
+          "Steigt der Puls bei gleichem Tempo deutlich, mach langsamer.",
+          "Teste hier Kleidung, Material und Essen für dein Ziel.",
+        ],
+        tempo: [
+          "Wärm dich auf und finde im ersten Intervall deinen Rhythmus.",
+          "Alle Intervalle gleich schnell, das letzte nicht langsamer als das erste.",
+        ],
+        threshold: [
+          "Geh das erste Intervall am unteren Ende des Bereichs an.",
+          "Du solltest nach jedem Intervall noch ein weiteres schaffen können.",
+          "Brichst du ein, beende die Intervalle und fahr oder lauf locker aus.",
+        ],
+        vo2: [
+          "Die erste Minute fühlt sich noch leicht an. Zieh nicht zu schnell an.",
+          "In den Pausen wirklich locker bleiben.",
+          "Der Puls hinkt hinterher: Richte dich nach Leistung, Tempo oder Gefühl.",
+        ],
+        race_pace: [
+          "Triff genau die Intensität deines Events, nicht mehr.",
+          "Übe Position, Essen und Trinken wie im Rennen.",
+        ],
+        brick: [
+          "Leg dir die Laufsachen bereit und wechsle in wenigen Minuten.",
+          "Lauf die ersten Minuten bewusst langsam an, die Beine brauchen Zeit.",
+        ],
+        event: [
+          "Geh das erste Drittel zurückhaltend an.",
+          "Iss und trink früh und regelmäßig, nichts Neues ausprobieren.",
+        ],
+      },
+      sport: {
+        ride: "Die Trittfrequenz ist ein Anhaltspunkt. Fühlst du dich mit etwas mehr oder weniger wohler, ist das in Ordnung.",
+        run: "Eine feste Schrittzahl brauchst du nicht. Kurze, leise Schritte schonen die Beine.",
+        swim: "Teile die Zeit in kurze Abschnitte mit Pausen, sobald die Technik nachlässt.",
+      },
+      climbing:
+        "Die Intervalle fährst du mit niedriger Trittfrequenz, am besten sitzend am Berg: So sind lange Anstiege oft. Der Nutzen ist nicht sicher belegt. Bei Knieschmerzen fahr mit normaler Trittfrequenz.",
+      fuel: (g: number) =>
+        `Iss unterwegs bis zu ${g} g Kohlenhydrate pro Stunde.${g > 60 ? " Über 60 g am besten Glukose und Fruktose gemischt, und nur, wenn du es gewohnt bist." : ""}`,
+    },
+    fitnessLevel: {
+      title: "Dein Level",
+      now: "Jetzt",
+      atEvent: "Zum Event",
+      outlook: "In 8 Wochen",
+      target: "Ziel-Level",
+      duration: (h: string) => `geschätzte Dauer ${h}`,
+      short: (have: string, expected: string, target: string, needed: string) =>
+        `Mit höchstens ${have} pro Woche führt dich der Plan etwa auf Level ${expected}. Für Level ${target} rechne mit etwa ${needed} pro Woche. Ins Ziel kommen kannst du trotzdem, geh es dann ruhiger an.`,
+      onTrack: (name: string) => `Du bist auf Kurs für ${name}.`,
+      hint: "Eigene Skala von 1 bis 10 aus deiner Trainingsbelastung der letzten 42 Tage. Ein Erfahrungswert, nicht mit den Leveln anderer Apps vergleichbar.",
+    },
+    ftp: {
+      title: "FTP (Rad)",
+      source: { profile: "dein Wert", estimated: "geschätzt" },
+      estimate: (w: number) => `Aus deinem Training geschätzt: ${w} W`,
+      estimateHint: (day: string) =>
+        `Beste Leistung der letzten 120 Tage, vom ${day}. Ohne harte Fahrten fällt die Schätzung zu niedrig aus.`,
+      noEstimate:
+        "Für eine Schätzung fehlt eine Fahrt mit Leistungsmesser in den letzten 120 Tagen.",
+      useEstimate: "Schätzung verwenden",
+      own: "Eigene FTP in Watt",
+      save: "Speichern",
+    },
+    timeline: {
+      planned: "Geplant",
+      done: (h: string) => `${h} erledigt`,
+      left: (h: string, event: string | null, weeks: number, perWeek: string) =>
+        `Noch ${h} Training ${event ? `bis ${event}` : `in ${weeks} Wochen`}, im Schnitt ${perWeek} pro Woche.`,
+    },
     setup: {
       title: "Wofür trainierst du?",
       sport: "Sportart",
       goal: "Ziel",
-      event: "Dein Event",
-      level: "Niveau",
+      event: "Deine Events",
+      eventsHint:
+        "Du kannst mehrere Ziele hintereinander wählen. Der Plan bereitet dich auf eins nach dem anderen vor.",
+      unpick: "Aus dem Plan nehmen",
+      searchMore: "Weiteres Event suchen",
+      presets: "Vorlagen",
+      perWeek: (days: number) => `pro Woche an ${days} Tagen`,
+      level: "Anspruch",
       recreational: "Freizeit",
       competitive: "Ambitioniert",
       levelHint:
         "Ambitioniert: etwas mehr Belastung und harte Einheiten, bei mehreren Jahren Training.",
       time: "Zeit pro Tag",
-      timeHint: "Wie viel Zeit hast du höchstens? Der Plan nutzt sie selten ganz aus.",
+      timeHint:
+        "Wie viel Zeit hast du höchstens? Starte mit einer Vorlage und zieh die Tage zurecht. Der Plan steigert sich langsam bis dahin.",
       none: "–",
       minDays: "Wähle mindestens zwei Trainingstage.",
       pickEvent: "Wähle zuerst ein Event.",
@@ -278,11 +377,10 @@ export const de: Dict = {
       search: "Events suchen",
       searchPlaceholder: "Name, Ort oder Land",
       otherSport: (name: string, sport: string) =>
-        `${name} gehört zu „${sport}“. Ändere oben die Sportart.`,
+        `${name} gehört zu „${sport}“. Ändere oben die Sportart. Für Lauf- und Rad-Events zusammen wähle „Laufen + Rad“.`,
       noneFound: "Kein Event gefunden. Trage unten dein eigenes ein.",
       more: (n: number) => `${n} weitere. Grenze die Suche ein.`,
       unconfirmed: "Termin nicht bestätigt",
-      change: "Anderes wählen",
       addOwn: "Eigenes Event eintragen",
       name: "Name",
       date: "Datum",

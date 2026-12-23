@@ -43,6 +43,17 @@ function intervals(
   ]
 }
 
+/** Rule of thumb: strength-like riding without going slower than most climbs force you to. */
+const CLIMB = { low: 60, high: 75 }
+
+/** Intervals whose length changes with the week, as long as two or more of them fit. */
+function varied(w: WorkoutSpec, lengths: number[], rest: number, zone: number, most: number) {
+  const work = lengths[(w.variant ?? 0) % lengths.length]
+  const build = (m: number) => intervals(w.minutes, m, rest, zone, Math.floor(most / m))
+  const steps = build(work)
+  return (steps[1].repeat ?? 1) >= 2 ? steps : build(lengths[0])
+}
+
 export type WorkoutSpec = {
   type: WorkoutType
   sport: WorkoutSport
@@ -50,6 +61,10 @@ export type WorkoutSpec = {
   level: PlanLevel
   /** Zone the target event is raced in. */
   raceZone: number
+  /** Counts up week by week: interval lengths take turns instead of repeating one session. */
+  variant?: number
+  /** Hilly target: tempo intervals on the bike at a low cadence, as on a climb. */
+  hilly?: boolean
   /** Finish long sessions at tempo (peak phase). */
   fastFinish?: boolean
 }
@@ -62,12 +77,15 @@ export function buildSteps(w: WorkoutSpec): Step[] {
   switch (w.type) {
     case "recovery":
       return [steady(1)]
-    case "tempo":
-      return intervals(minutes, 10, 3, 3, 4)
+    case "tempo": {
+      const steps = varied(w, [10, 15, 12], 3, 3, 40)
+      const climb = w.hilly && w.sport === "ride"
+      return climb ? steps.map((s) => (s.kind === "work" ? { ...s, cadence: CLIMB } : s)) : steps
+    }
     case "threshold":
-      return intervals(minutes, 8, 3, 4, strong ? 5 : 4)
+      return varied(w, [8, 10, 12], 3, 4, strong ? 40 : 32)
     case "vo2":
-      return intervals(minutes, 4, 3, 5, strong ? 6 : 5)
+      return varied(w, [4, 5], 3, 5, strong ? 25 : 20)
     case "race_pace":
       return intervals(minutes, 10, 3, w.raceZone, 4)
     case "event":
@@ -115,6 +133,15 @@ const SWIM_SPEED = [
 // No zone 5: heart rate lags too far behind in short intervals to steer by.
 const HEART_RATE = [[65, 80], [81, 89], [90, 94], [95, 102], null]
 
+// Freely chosen cadence of trained cyclists; higher in hard intervals to spare the muscles (rule of thumb).
+const CADENCE = [
+  [85, 95],
+  [85, 95],
+  [85, 95],
+  [88, 98],
+  [92, 102],
+]
+
 /** Easy running pace (middle of zone 2) in s/km. */
 export const easyRunPace = (thresholdPace: number) => thresholdPace / 0.83
 
@@ -135,6 +162,10 @@ export function withTargets(steps: Step[], sport: WorkoutSport, t: Thresholds): 
     }
     const out: Step = { ...s }
     if (discipline === "ride" && t.ftp) out.power = share(t.ftp.value, POWER)
+    if (discipline === "ride" && !s.cadence) {
+      const [low, high] = CADENCE[s.zone - 1]
+      out.cadence = { low, high }
+    }
     if (discipline === "run" && t.runPace) out.pace = pace(t.runPace.value, RUN_SPEED)
     if (discipline === "swim" && t.swimPace) out.pace = pace(t.swimPace.value, SWIM_SPEED)
     // Wrist heart rate is unreliable in water.
