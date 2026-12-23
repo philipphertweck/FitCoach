@@ -325,8 +325,10 @@ export const en = {
       duration: (h: string) => `estimated duration ${h}`,
       short: (have: string, expected: string, target: string, needed: string) =>
         `With at most ${have} a week the plan takes you to about level ${expected}. Level ${target} takes about ${needed} a week. You can still finish, just take it easier.`,
+      shortTime: (expected: string, target: string) =>
+        `Until the event the plan takes you to about level ${expected} of ${target}. You have enough hours, but raising the load faster would risk injury and overload. You can still finish, just take it easier.`,
       onTrack: (name: string) => `You are on track for ${name}.`,
-      hint: "Our own scale from 1 to 10, based on your training load of the last 42 days. A rule of thumb, not comparable with levels in other apps.",
+      hint: "Our own scale from 0 to 50, based on your training load of the last 42 days. A rule of thumb, not comparable with levels in other apps.",
     },
     ftp: {
       title: "FTP (cycling)",

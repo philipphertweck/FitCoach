@@ -6,9 +6,6 @@ import { cn } from "@/lib/utils"
 import type { PlanView } from "@fitcoach/shared"
 import { Check } from "lucide-react"
 
-const SCALE = 10
-const at = (level: number) => `${(level / SCALE) * 100}%`
-
 /** Level now, where the plan leads by the next goal, and what that goal asks for. */
 export function LevelCard({
   plan,
@@ -20,10 +17,13 @@ export function LevelCard({
   const next = upcomingEvents(plan)[0]
   const expected = next?.expectedLevel ?? outlook
   const target = next?.targetLevel
-  const num = (n: number) => n.toLocaleString(locale, { minimumFractionDigits: 1 })
+  // The goal sits near the end of the bar: on the full scale most riders would see an empty one.
+  const scale = Math.max(1, current, expected, target ?? 0) * 1.1
+  const at = (level: number) => `${(level / scale) * 100}%`
+  const num = (n: number) => Math.round(n).toLocaleString(locale)
   const hours = plan.availability.reduce((a, b) => a + b, 0)
   const needed = next && formatHours(next.targetHours * 60, locale)
-  const short = target !== undefined && expected < target - 0.3
+  const short = target !== undefined && Math.round(expected) < Math.round(target)
   return (
     <Card data-testid="level-card" className="space-y-3">
       <h2 className="font-semibold">{l.title}</h2>
@@ -58,7 +58,9 @@ export function LevelCard({
       {next && (
         <p className="text-sm">
           {short && needed
-            ? l.short(formatHours(hours, locale), num(expected), num(next.targetLevel), needed)
+            ? hours >= next.targetHours * 60
+              ? l.shortTime(num(expected), num(next.targetLevel))
+              : l.short(formatHours(hours, locale), num(expected), num(next.targetLevel), needed)
             : l.onTrack(next.name)}
         </p>
       )}
@@ -93,7 +95,7 @@ export function GoalsCard({
                 {over && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
                 {over
                   ? t.plan.done
-                  : `${t.plan.fitnessLevel.target} ${e.targetLevel.toLocaleString(locale)} · ${t.plan.fitnessLevel.duration(formatHours(e.hours * 60, locale))}`}
+                  : `${t.plan.fitnessLevel.target} ${Math.round(e.targetLevel).toLocaleString(locale)} · ${t.plan.fitnessLevel.duration(formatHours(e.hours * 60, locale))}`}
               </p>
             </li>
           )

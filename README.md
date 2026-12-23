@@ -177,7 +177,7 @@ The plan comes from fixed rules in `apps/api/src/services/plan/engine.ts`, not f
 | Recovery decides whether a hard day stays hard | [Nuuttila et al. 2022](https://doi.org/10.1249/MSS.0000000000002968) |
 | HRV alone changes nothing | [Düking et al. 2021](https://doi.org/10.1016/j.jsams.2021.04.012) |
 
-Weekly load steps, zones, cadence, levels (an own 1–10 scale over the 42-day load), recovery weeks, the easy days after a break and triathlon details are common coaching rules of thumb, and the app says so.
+Weekly load steps, zones, cadence, levels (an own 0–50 scale over the 42-day load), recovery weeks, the easy days after a break and triathlon details are common coaching rules of thumb, and the app says so.
 
 ### Race calendar
 

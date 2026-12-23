@@ -285,7 +285,46 @@ describe("buildPlan", () => {
     const i = input({ sport: "ride", fitness: 20, availability: [0, 90, 0, 90, 0, 180, 120] })
     const { weeks } = buildPlan(i)
     expect(weeks[0].minutes).toBeGreaterThan(240)
-    expect(weeks[0].fitness - i.fitness).toBeLessThan(2.5)
+    expect(weeks[0].fitness - i.fitness).toBeLessThan(3.5)
+  })
+  describe("a rider with little fitness and much time", () => {
+    const rider = (over: Partial<EngineInput> = {}) =>
+      input({
+        sport: "ride",
+        level: "competitive",
+        fitness: 19,
+        availability: [120, 120, 120, 120, 120, 180, 240],
+        ...over,
+      })
+    const firstWeek = (i: EngineInput) => buildPlan(i).workouts.filter((w) => w.date < "2027-01-11")
+
+    it("gets few long rides instead of many short ones", () => {
+      const rides = firstWeek(rider())
+      expect(rides.length).toBeLessThanOrEqual(4)
+      expect(Math.min(...rides.map((w) => w.minutes))).toBeGreaterThanOrEqual(60)
+      expect(Math.max(...rides.map((w) => w.minutes))).toBeGreaterThanOrEqual(120)
+    })
+    it("keeps rides long for the whole build-up and most of them easy", () => {
+      const i = rider({ goal: "event", events: [race("2027-04-17", "ride", 5)] })
+      const all = buildDays(i, 90).workouts
+      for (let start = MONDAY; start < "2027-03-29"; start = shiftDate(start, 7)) {
+        const rides = all.filter((w) => w.date >= start && w.date < shiftDate(start, 7))
+        expect(minutes(rides) / rides.length).toBeGreaterThanOrEqual(75)
+        expect(rides.filter((w) => HARD.has(w.type)).length).toBeLessThanOrEqual(rides.length / 2)
+      }
+    })
+    it("drops a ride rather than shorten all of them after a big start of the week", () => {
+      for (const doneLoad of [80, 120, 160, 200, 300]) {
+        const trainedDates = ["2027-01-05"]
+        const rides = firstWeek(rider({ today: "2027-01-06", doneLoad, trainedDates }))
+        const easy = rides.filter((w) => w.type === "endurance")
+        expect(easy.every((w) => w.minutes >= 45)).toBe(true)
+      }
+    })
+    it("still trains often when every day is short", () => {
+      const often = firstWeek(rider({ availability: Array(7).fill(45) }))
+      expect(often.length).toBeGreaterThan(4)
+    })
   })
   it("changes interval lengths from week to week", () => {
     const i = input({ sport: "ride", goal: "faster", fitness: 60, today: "2027-02-01" })

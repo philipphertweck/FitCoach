@@ -329,8 +329,10 @@ export const de: Dict = {
       duration: (h: string) => `geschätzte Dauer ${h}`,
       short: (have: string, expected: string, target: string, needed: string) =>
         `Mit höchstens ${have} pro Woche führt dich der Plan etwa auf Level ${expected}. Für Level ${target} rechne mit etwa ${needed} pro Woche. Ins Ziel kommen kannst du trotzdem, geh es dann ruhiger an.`,
+      shortTime: (expected: string, target: string) =>
+        `Bis zum Event führt dich der Plan etwa auf Level ${expected} von ${target}. Stunden hast du genug, aber schneller steigern würde Verletzungen und Überlastung riskieren. Ins Ziel kommen kannst du trotzdem, geh es dann ruhiger an.`,
       onTrack: (name: string) => `Du bist auf Kurs für ${name}.`,
-      hint: "Eigene Skala von 1 bis 10 aus deiner Trainingsbelastung der letzten 42 Tage. Ein Erfahrungswert, nicht mit den Leveln anderer Apps vergleichbar.",
+      hint: "Eigene Skala von 0 bis 50 aus deiner Trainingsbelastung der letzten 42 Tage. Ein Erfahrungswert, nicht mit den Leveln anderer Apps vergleichbar.",
     },
     ftp: {
       title: "FTP (Rad)",

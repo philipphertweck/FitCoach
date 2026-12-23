@@ -160,10 +160,11 @@ const FACTOR: Record<Phase, number> = {
   recovery: 0.5,
 }
 /**
- * Smallest step while building, in load per day: about 1.5 fitness points a week, half of that for
- * runners (rule of thumb). A percentage alone would leave most of the time unused at a low fitness.
+ * Smallest step while building, in load per day: about 3 fitness points a week for cyclists, 1.5 for
+ * mixed plans and less for runners (rule of thumb). A percentage alone would leave most of the time
+ * unused at a low fitness.
  */
-const STEP = { ride: 10, run: 5 }
+const STEP: Record<PlanSport, number> = { ride: 20, run_ride: 10, triathlon: 10, run: 5 }
 const RECOVERY_WEEK = 0.65
 const MIN_WEEK_LOAD = 90
 
@@ -179,8 +180,7 @@ function weekFactor(input: EngineInput, w: Outline): number {
 /** Load a normal week should have, before a recovery week or taper cuts it. */
 function weekTarget(input: EngineInput, w: Outline, fitness: number): number {
   const building = w.phase !== "recovery" && !["maintain", "comeback"].includes(input.goal)
-  const step = input.sport === "run" ? STEP.run : STEP.ride
-  const daily = Math.max(fitness * weekFactor(input, w), building ? fitness + step : 0)
+  const daily = Math.max(fitness * weekFactor(input, w), building ? fitness + STEP[input.sport] : 0)
   // Recovery after a race stays below fitness, however low that is.
   return Math.max(MIN_WEEK_LOAD, daily * 7) * input.feedback
 }
@@ -207,7 +207,8 @@ function hardQuota(input: EngineInput, w: Outline, days: number, raceWeek: boole
   if (input.goal === "comeback" && w.index < 4) return 0
   if (w.recovery || raceWeek || days <= 2) return 1
   const strong = input.level === "competitive"
-  if (input.goal === "comeback" || (days === 3 && !strong)) return 1
+  // Three long rides are two easy ones and a hard one: mostly easy training stays the rule.
+  if (input.goal === "comeback" || (days === 3 && (!strong || input.sport === "ride"))) return 1
   return w.phase === "base" && !strong && input.goal !== "maintain" ? 1 : 2
 }
 
@@ -321,6 +322,11 @@ const hardChoices = (input: EngineInput) =>
 const LONG_WEIGHT = { run: 1.6, ride: 2.2, swim: 1 }
 const LONG_MAX = { run: 160, ride: 300, swim: 75 }
 const EASY_MAX = { run: 75, ride: 120, swim: 60 }
+/** Shorter easy rides are not worth getting changed for: the plan has fewer rides instead. */
+const MIN_EASY_RIDE = 45
+/** Load of an average session: 40 is about 50 easy minutes, 90 just under two hours. */
+const SESSION_LOAD = 40
+const RIDE_LOAD = 90
 const to5 = (m: number) => Math.floor(m / 5) * 5
 
 type Slot = Day & {
@@ -334,7 +340,8 @@ type Slot = Day & {
 function slotMinutes(s: Slot, x: number, runCap: number): number {
   const d: Discipline = s.sport === "triathlon" ? "ride" : s.sport
   let wanted: number
-  if (s.role === "hard") wanted = Math.max(MIN_HARD, Math.min(75, 45 + x / 4))
+  if (s.role === "hard" && d === "ride") wanted = Math.min(EASY_MAX.ride, Math.max(60, x))
+  else if (s.role === "hard") wanted = Math.max(MIN_HARD, Math.min(75, 45 + x / 4))
   else if (s.role === "long") wanted = Math.min(LONG_MAX[d], x * LONG_WEIGHT[d])
   else wanted = Math.min(EASY_MAX[d], x)
   if (d === "run") wanted = Math.min(wanted, runCap)
@@ -375,6 +382,16 @@ function trainingDays(input: EngineInput, start: string): Day[] {
 function maxSessions(input: EngineInput, w: Outline): number {
   if (w.phase === "recovery") return 3
   return input.goal === "comeback" ? 5 : 6
+}
+
+/** Sessions a week needs for its load. Cyclists get few long ones, unless their days are short. */
+function sessionCount(input: EngineInput, w: Outline, days: Day[], load: number): number {
+  let count = Math.ceil(load / SESSION_LOAD)
+  if (input.sport === "ride" && days.length > 0) {
+    const usual = days.reduce((sum, d) => sum + d.cap, 0) / days.length
+    count = Math.round(load / Math.max(SESSION_LOAD, Math.min(RIDE_LOAD, usual * 0.75)))
+  }
+  return Math.min(maxSessions(input, w), Math.max(input.sport === "ride" ? 3 : 2, count))
 }
 
 /** The last of the days with the most time; none in short or recovery weeks. */
@@ -505,7 +522,7 @@ function planWeek(c: WeekContext): {
   const eventInWeek = races.length > 0
   const days = trainingDays(input, w.start)
   // Frequency follows the full week, not the reduced one: tapering cuts minutes, not sessions.
-  const count = Math.min(maxSessions(input, w), Math.max(2, Math.ceil(c.fullTarget / 40)))
+  const count = sessionCount(input, w, days, input.sport === "ride" ? c.target : c.fullTarget)
   const open = (d: Pick<Day, "date">) =>
     !current || d.date > today || (d.date === today && !input.doneToday)
   const fixed = Math.max(count, days.filter((d) => d.forced).length)
@@ -628,8 +645,18 @@ function planWeek(c: WeekContext): {
   let x = solve(slots, c.target * size, false)
   const remaining = slots.filter(open)
   // Did more than planned: shorten the rest. Missed something: never cram it into the remaining days.
-  if (current && input.doneLoad > 0)
-    x = Math.min(x, solve(remaining, Math.max(0, c.target - input.doneLoad)))
+  if (current && input.doneLoad > 0) {
+    const left = Math.max(0, c.target - input.doneLoad)
+    let fit = solve(remaining, left)
+    // Better one ride less than several short ones.
+    while (input.sport === "ride" && fit < MIN_EASY_RIDE) {
+      const at = remaining.findLastIndex((s) => s.type === "endurance" && !s.forced)
+      if (at < 0) break
+      remaining.splice(at, 1)
+      fit = solve(remaining, left)
+    }
+    x = Math.min(x, fit)
+  }
   if (current && today > w.start) x = Math.min(x, originalLength(c))
   const workouts = remaining.map((s) => draft(s, x))
 

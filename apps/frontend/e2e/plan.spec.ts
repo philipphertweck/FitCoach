@@ -234,8 +234,8 @@ test.describe("Active plan", () => {
     await expect(goals).toHaveCount(3)
     await expect(goals.first()).toContainText("Done")
     const level = page.getByTestId("level-card")
-    await expect(level).toContainText("5.4")
-    await expect(level).toContainText("Level 6.4 takes about 6 h a week")
+    await expect(level).toContainText("Now6")
+    await expect(level).toContainText("about level 15 of 20. You have enough hours")
     await expect(page.getByTestId("hours-left")).toHaveText(
       "6.5 h of training to go until Test Marathon, 4 h a week on average."
     )
@@ -244,6 +244,14 @@ test.describe("Active plan", () => {
     await expect(page.getByTestId("week-details")).toContainText("3 h · Taper")
     await page.goto("/")
     await expect(page.getByTestId("today-card")).toContainText("Then: Autumn Half")
+  })
+
+  test("names the hours a goal takes when fewer are free", async ({ authedPage: page }) => {
+    const o = overview()
+    if (o.plan) o.plan.availability = [60, 0, 60, 0, 0, 90, 60]
+    await mockGet(page, /\/training\/overview\?/, o)
+    await page.goto("/plan")
+    await expect(page.getByTestId("level-card")).toContainText("Level 20 takes about 6 h a week")
   })
 
   test("FTP can be entered or taken from the estimate", async ({ authedPage: page }) => {

@@ -213,7 +213,7 @@ export type PlanWeek = {
   fitness: number
 }
 
-/** A goal event with the level (1–10) it asks for and the one the plan leads to. */
+/** A goal event with the level (0–50) it asks for and the one the plan leads to. */
 export type PlanGoalEvent = PlanEvent & {
   hours: number
   targetLevel: number

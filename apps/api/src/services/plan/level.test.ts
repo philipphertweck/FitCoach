@@ -12,8 +12,8 @@ const event = (date: string, hours: number): EngineEvent => ({
 })
 
 describe("levels", () => {
-  it("stay between 1 and 10 and rise with fitness", () => {
-    expect([0, 44, 66, 500].map(levelOf)).toEqual([1, 5, 7, 10])
+  it("stay between 0 and 50 and are proportional to fitness", () => {
+    expect([0, 31, 62, 500].map(levelOf)).toEqual([0, 10, 20, 50])
   })
   it("ask for more the longer the event and the higher the ambition", () => {
     expect(targetFitness(8, "recreational")).toBeGreaterThan(targetFitness(5, "recreational"))
@@ -28,12 +28,12 @@ describe("levels", () => {
     ]
     const events = [event("2027-01-02", 5), event("2027-02-14", 5), event("2027-06-13", 8)]
     const levels = goalLevels(events, "recreational", weeks, "2027-01-05", 30)
-    expect(levels.map((e) => e.expectedLevel)).toEqual([null, 5, 7])
-    expect(levels[1]).toMatchObject({ targetLevel: 5.6, targetHours: 6.5 })
+    expect(levels.map((e) => e.expectedLevel)).toEqual([null, 14.2, 21.3])
+    expect(levels[1]).toMatchObject({ targetLevel: 16.5, targetHours: 6.5 })
   })
   it("starts from today's fitness when the event is close", () => {
     const weeks = [{ start: "2027-01-04", fitness: 30 }]
     const [e] = goalLevels([event("2027-01-10", 2)], "recreational", weeks, "2027-01-05", 44)
-    expect(e.expectedLevel).toBe(5)
+    expect(e.expectedLevel).toBe(14.2)
   })
 })
