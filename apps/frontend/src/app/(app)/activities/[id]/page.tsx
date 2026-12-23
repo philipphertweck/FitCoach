@@ -239,7 +239,7 @@ export default function ActivityDetailPage({ params }: { params: Promise<{ id: s
   if (!activity)
     return (
       <ErrorBoundary
-        error={error ?? new Error()}
+        error={error ?? new Error("Activity not found")}
         reset={() => void refetch()}
         title={t.errors.pageFailed}
       />

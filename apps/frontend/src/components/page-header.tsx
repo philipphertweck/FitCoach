@@ -20,17 +20,17 @@ export function PageHeader({
   const onSettings = usePathname().startsWith("/settings")
   return (
     <header className="flex items-start justify-between gap-3 pb-4 pt-2">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
+      <div className="min-w-0">
+        <h1 className="break-words text-3xl font-bold tracking-tight">{title}</h1>
         <p className="mt-0.5 text-sm text-muted-foreground">{subtitle ?? now ?? "\u00A0"}</p>
       </div>
-      <div className="flex items-center gap-1">
+      <div className="flex shrink-0 items-center gap-1">
         {action}
         {!onSettings && (
           <Link
             href="/settings"
             aria-label={t.nav.settings}
-            className="md:hidden rounded-full p-3 text-muted-foreground hover:text-foreground"
+            className="-mr-3 rounded-full p-3 md:hidden text-muted-foreground hover:text-foreground"
           >
             <Settings className="h-5 w-5" />
           </Link>
