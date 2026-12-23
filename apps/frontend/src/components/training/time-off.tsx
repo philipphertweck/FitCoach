@@ -48,7 +48,7 @@ export function TimeOffCard({ plan }: Readonly<{ plan: PlanView }>) {
                   aria-label={`${t.plan.timeOff.remove}: ${t.plan.timeOff[o.kind]}, ${range}`}
                   disabled={save.isPending}
                   onClick={() => save.mutate({ timeOff: stored.filter((x) => x !== o) })}
-                  className="rounded-full p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                  className="-mr-2 rounded-full p-3 text-muted-foreground hover:bg-muted hover:text-foreground"
                 >
                   <X className="h-4 w-4" />
                 </button>

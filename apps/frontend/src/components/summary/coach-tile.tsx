@@ -132,7 +132,7 @@ export function CoachTile({
             aria-label={t.coach.refreshRecap}
             disabled={streaming}
             onClick={() => void generate()}
-            className="rounded-full p-1 text-muted-foreground hover:text-foreground disabled:opacity-50"
+            className="-m-3 rounded-full p-3.5 text-muted-foreground hover:text-foreground disabled:opacity-50"
           >
             <RefreshCw className={`h-4 w-4 ${streaming ? "animate-spin" : ""}`} />
           </button>

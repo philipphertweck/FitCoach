@@ -22,7 +22,7 @@ export function Nav() {
   const item = (active: boolean) =>
     cn(
       "flex items-center gap-2 rounded-full transition-colors",
-      active ? "bg-foreground/10 text-foreground" : "text-muted-foreground hover:text-foreground"
+      active ? "bg-foreground/10 text-foreground" : "text-foreground/75 hover:text-foreground"
     )
 
   return (
@@ -39,7 +39,7 @@ export function Nav() {
             aria-current={active ? "page" : undefined}
             className={cn(
               item(active),
-              "flex-col px-2.5 py-1.5 text-[11px] md:flex-row md:px-4 md:text-sm font-medium"
+              "min-w-12 flex-col px-2 py-1.5 text-[11px] md:flex-row md:px-4 md:py-2.5 md:text-sm font-medium"
             )}
           >
             <Icon className="h-5 w-5 md:h-4 md:w-4" />
@@ -51,7 +51,10 @@ export function Nav() {
         href="/settings"
         aria-label={t.nav.settings}
         aria-current={isActive("/settings") ? "page" : undefined}
-        className={cn(item(isActive("/settings")), "hidden md:flex px-3 py-2 text-sm font-medium")}
+        className={cn(
+          item(isActive("/settings")),
+          "hidden md:flex px-3 py-2.5 text-sm font-medium"
+        )}
       >
         <Settings className="h-4 w-4" />
         <span className="sr-only">{t.nav.settings}</span>

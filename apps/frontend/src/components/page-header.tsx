@@ -7,10 +7,7 @@ import { usePathname } from "next/navigation"
 import { type ReactNode, useEffect, useState } from "react"
 
 const today = (locale: string) =>
-  new Date()
-    .toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "short" })
-    .replace(",", "")
-    .toUpperCase()
+  new Date().toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" })
 
 export function PageHeader({
   title,
@@ -22,20 +19,18 @@ export function PageHeader({
   useEffect(() => setNow(today(locale)), [locale])
   const onSettings = usePathname().startsWith("/settings")
   return (
-    <header className="flex items-end justify-between gap-3 pb-4 pt-2">
+    <header className="flex items-start justify-between gap-3 pb-4 pt-2">
       <div>
-        <p className="text-xs font-semibold tracking-wide text-muted-foreground">
-          {subtitle ?? now ?? "\u00A0"}
-        </p>
         <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
+        <p className="mt-0.5 text-sm text-muted-foreground">{subtitle ?? now ?? "\u00A0"}</p>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1">
         {action}
         {!onSettings && (
           <Link
             href="/settings"
             aria-label={t.nav.settings}
-            className="md:hidden rounded-full p-2 text-muted-foreground hover:text-foreground"
+            className="md:hidden rounded-full p-3 text-muted-foreground hover:text-foreground"
           >
             <Settings className="h-5 w-5" />
           </Link>

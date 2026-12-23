@@ -1,5 +1,6 @@
 "use client"
 
+import { ErrorBoundary } from "@/components/error-boundary"
 import { Markdown } from "@/components/markdown"
 import { PageHeader } from "@/components/page-header"
 import { Badge } from "@/components/ui/badge"
@@ -128,14 +129,14 @@ function StatCard({
   sub?: string
 }) {
   return (
-    <Card className="flex items-start gap-3">
+    <div className="flex items-start gap-3">
       <Icon className="h-4 w-4 mt-0.5 text-muted-foreground shrink-0" />
       <div>
         <p className="text-xs text-muted-foreground">{label}</p>
         <p className="text-lg font-bold tabular-nums">{value}</p>
         {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
       </div>
-    </Card>
+    </div>
   )
 }
 
@@ -165,7 +166,7 @@ function HrZoneChart({ zones, maxHrUsed }: { zones: HrZones; maxHrUsed: number |
             <span className="w-6 text-sm font-bold shrink-0">{zone.label}</span>
             <div className="flex-1 h-6 rounded-sm overflow-hidden bg-muted">
               <div
-                className="h-full rounded-sm transition-all"
+                className="h-full rounded-sm"
                 style={{
                   width: pct > 0 ? `max(4px, ${pct}%)` : "4px",
                   backgroundColor: zone.color,
@@ -202,7 +203,12 @@ export default function ActivityDetailPage({ params }: { params: Promise<{ id: s
   const { t, lang, locale } = useI18n()
   const a = t.activities
 
-  const { data: activity, isLoading } = useQuery<ActivityDetail>({
+  const {
+    data: activity,
+    isLoading,
+    error,
+    refetch,
+  } = useQuery<ActivityDetail>({
     queryKey: ["activity", id],
     queryFn: () => api.get(`/activities/${id}`),
   })
@@ -229,7 +235,14 @@ export default function ActivityDetailPage({ params }: { params: Promise<{ id: s
     )
   }
 
-  if (!activity) return null
+  if (!activity)
+    return (
+      <ErrorBoundary
+        error={error ?? new Error()}
+        reset={() => void refetch()}
+        title={t.errors.pageFailed}
+      />
+    )
 
   const sportName = (t.sports as Record<string, string>)[activity.sportType] ?? activity.sportType
   const raw = activity.rawData ?? {}
@@ -249,7 +262,9 @@ export default function ActivityDetailPage({ params }: { params: Promise<{ id: s
   const hasAlt = pts.some((p) => p.altitudeM != null)
 
   const maxKm = pts.length > 0 ? pts[pts.length - 1].distanceKm : 0
-  const kmTicks = Array.from({ length: Math.floor(maxKm / 10) }, (_, i) => (i + 1) * 10)
+  // About five whole-kilometre marks, whatever the distance.
+  const kmStep = [1, 2, 5, 10, 20, 50].find((s) => maxKm / s <= 6) ?? 100
+  const kmTicks = Array.from({ length: Math.floor(maxKm / kmStep) }, (_, i) => (i + 1) * kmStep)
 
   return (
     <div className="space-y-6">
@@ -292,7 +307,7 @@ export default function ActivityDetailPage({ params }: { params: Promise<{ id: s
       </div>
 
       {/* Key stats grid */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-[repeat(auto-fit,minmax(150px,1fr))]">
+      <Card className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-4 sm:p-5">
         {movingTime != null && (
           <StatCard
             icon={Timer}
@@ -373,7 +388,7 @@ export default function ActivityDetailPage({ params }: { params: Promise<{ id: s
         {activity.perceivedExertion != null && (
           <StatCard icon={Gauge} label={a.rpe} value={`${activity.perceivedExertion} / 10`} />
         )}
-      </div>
+      </Card>
 
       <div className="grid gap-3 empty:hidden lg:grid-cols-2">
         {/* Map */}

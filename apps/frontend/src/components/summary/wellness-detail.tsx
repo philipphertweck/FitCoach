@@ -71,7 +71,7 @@ export function WellnessDetail({
           {metric && <Body metric={metric} date={date} />}
           <Dialog.Close
             aria-label={t.detail.close}
-            className="absolute right-3 top-3 rounded-full p-1.5 text-muted-foreground hover:text-foreground"
+            className="absolute right-1.5 top-1.5 rounded-full p-3 text-muted-foreground hover:text-foreground"
           >
             <X className="h-5 w-5" />
           </Dialog.Close>
@@ -207,7 +207,7 @@ function DetailChart({
         <XAxis
           dataKey="date"
           tickFormatter={shortDate}
-          tick={{ fontSize: 10 }}
+          tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
           minTickGap={40}
           tickLine={false}
           axisLine={false}

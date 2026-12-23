@@ -67,7 +67,7 @@ export default function HomePage() {
                 setSyncing(true)
                 void syncNow(qc).finally(() => setSyncing(false))
               }}
-              className="rounded-full p-2 text-muted-foreground hover:text-foreground disabled:opacity-50"
+              className="rounded-full p-3 text-muted-foreground hover:text-foreground disabled:opacity-50"
             >
               <RefreshCw className={`h-5 w-5 ${syncing || busy ? "animate-spin" : ""}`} />
             </button>
@@ -118,7 +118,7 @@ export default function HomePage() {
             <Card data-testid="home-fitness">
               <div className="flex items-center justify-between pb-2">
                 <h2 className="font-semibold">{t.analysis.fitness}</h2>
-                <Link href="/trends" className="text-sm text-primary">
+                <Link href="/trends" className="-my-3 py-3 text-sm font-medium text-primary">
                   {t.home.showAll}
                 </Link>
               </div>
@@ -132,7 +132,7 @@ export default function HomePage() {
           <Card>
             <div className="flex items-center justify-between pb-1">
               <h2 className="font-semibold">{t.home.recent}</h2>
-              <Link href="/activities" className="text-sm text-primary">
+              <Link href="/activities" className="-my-3 py-3 text-sm font-medium text-primary">
                 {t.home.showAll}
               </Link>
             </div>

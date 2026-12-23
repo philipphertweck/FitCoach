@@ -204,7 +204,7 @@ export function TodayCard({ enabled }: Readonly<{ enabled: boolean }>) {
         <Card className="space-y-3 sm:p-5">
           <div className="flex items-center justify-between">
             <h2 className="font-semibold">{t.plan.week}</h2>
-            <Link href="/plan" className="text-sm font-medium text-primary">
+            <Link href="/plan" className="-my-3 py-3 text-sm font-medium text-primary">
               {t.plan.openPlan}
             </Link>
           </div>

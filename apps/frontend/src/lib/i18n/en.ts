@@ -451,6 +451,9 @@ export const en = {
     chats: "Chats",
     clear: "Clear",
     deleteChat: "Delete chat",
+    deleteChatConfirm: "Delete this chat?",
+    clearConfirm: "Clear all messages in this chat?",
+    messageLabel: "Message to the coach",
     emptyTitle: "Start a conversation",
     emptyHint: "Ask about your training, recovery, or goals",
     failedToSend: "Failed to send",
@@ -464,6 +467,9 @@ export const en = {
     all: "All",
     from: "From",
     to: "to",
+    until: "To",
+    previous: "Previous page",
+    next: "Next page",
     clear: "Clear",
     none: "No activities found.",
     page: (page: number, pages: number) => `Page ${page} of ${pages}`,
@@ -519,7 +525,7 @@ export const en = {
   },
   settings: {
     title: "Settings",
-    subtitle: "MANAGE YOUR FITCOACH CONFIGURATION",
+    subtitle: "Appearance, profile and keys",
     appearance: "Appearance",
     theme: "Theme",
     themeSystem: "System",
@@ -541,6 +547,8 @@ export const en = {
     syncing: "Syncing…",
     removeGarminKey: "Remove Garmin key",
     removeKey: "Remove key",
+    removeClaudeConfirm: "Remove the Claude key?",
+    removeGarminConfirm: "Remove the Garmin key?",
     athleteProfile: "Athlete Profile",
     profileDescription: "Personal stats help the AI tailor recommendations to your physiology.",
     sex: "Sex",
@@ -570,7 +578,6 @@ export const en = {
     claudeKeyDescription:
       "Required for AI recommendations and coaching. Get a key at console.anthropic.com.",
     keySaved: "Key saved",
-    keyConfigured: "API key is configured",
     apiKey: "API Key",
     saveKey: "Save key",
     account: "Account",
@@ -584,6 +591,8 @@ export const en = {
     email: "Email",
     emailPlaceholder: "you@example.com",
     password: "Password",
+    showPassword: "Show password",
+    hidePassword: "Hide password",
     passwordPlaceholder: "Your password",
     signIn: "Sign in",
     signingIn: "Signing in…",
@@ -633,6 +642,7 @@ export const en = {
   } satisfies Record<SportType, string>,
   common: {
     appDescription: "Self-hosted AI training coach powered by Garmin and Claude",
+    cannotUndo: "This cannot be undone.",
   },
 }
 

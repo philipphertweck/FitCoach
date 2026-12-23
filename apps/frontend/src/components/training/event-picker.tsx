@@ -132,7 +132,7 @@ export function EventPicker({
             type="button"
             aria-label={`${s.unpick}: ${e.name}`}
             onClick={() => onChange(value.filter((x) => x !== e))}
-            className="rounded-full p-2 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="-mr-1 rounded-full p-3 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <X className="h-4 w-4" />
           </button>
@@ -194,7 +194,7 @@ export function EventPicker({
                 type="button"
                 aria-label={`${s.remove}: ${e.name}`}
                 onClick={() => remove.mutate(e.id)}
-                className="rounded-full p-2 text-muted-foreground hover:text-destructive"
+                className="-mr-1 rounded-full p-3 text-muted-foreground hover:text-destructive"
               >
                 <Trash2 className="h-4 w-4" />
               </button>

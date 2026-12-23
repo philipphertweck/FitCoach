@@ -459,6 +459,9 @@ export const de: Dict = {
     chats: "Chats",
     clear: "Leeren",
     deleteChat: "Chat löschen",
+    deleteChatConfirm: "Diesen Chat löschen?",
+    clearConfirm: "Alle Nachrichten in diesem Chat löschen?",
+    messageLabel: "Nachricht an den Coach",
     emptyTitle: "Starte eine Unterhaltung",
     emptyHint: "Frag nach Training, Erholung oder deinen Zielen",
     failedToSend: "Senden fehlgeschlagen",
@@ -472,6 +475,9 @@ export const de: Dict = {
     all: "Alle",
     from: "Von",
     to: "bis",
+    until: "Bis",
+    previous: "Vorherige Seite",
+    next: "Nächste Seite",
     clear: "Zurücksetzen",
     none: "Keine Aktivitäten gefunden.",
     page: (page: number, pages: number) => `Seite ${page} von ${pages}`,
@@ -527,7 +533,7 @@ export const de: Dict = {
   },
   settings: {
     title: "Einstellungen",
-    subtitle: "FITCOACH KONFIGURIEREN",
+    subtitle: "Darstellung, Profil und Schlüssel",
     appearance: "Darstellung",
     theme: "Design",
     themeSystem: "System",
@@ -549,6 +555,8 @@ export const de: Dict = {
     syncing: "Synchronisiere…",
     removeGarminKey: "Garmin-Schlüssel entfernen",
     removeKey: "Schlüssel entfernen",
+    removeClaudeConfirm: "Claude-Schlüssel entfernen?",
+    removeGarminConfirm: "Garmin-Schlüssel entfernen?",
     athleteProfile: "Athletenprofil",
     profileDescription:
       "Persönliche Daten helfen der KI, Empfehlungen auf deine Physiologie abzustimmen.",
@@ -580,7 +588,6 @@ export const de: Dict = {
     claudeKeyDescription:
       "Nötig für KI-Empfehlungen und Coaching. Einen Schlüssel gibt es unter console.anthropic.com.",
     keySaved: "Schlüssel gespeichert",
-    keyConfigured: "API-Schlüssel ist hinterlegt",
     apiKey: "API-Schlüssel",
     saveKey: "Schlüssel speichern",
     account: "Konto",
@@ -594,6 +601,8 @@ export const de: Dict = {
     email: "E-Mail",
     emailPlaceholder: "du@beispiel.de",
     password: "Passwort",
+    showPassword: "Passwort anzeigen",
+    hidePassword: "Passwort verbergen",
     passwordPlaceholder: "Dein Passwort",
     signIn: "Anmelden",
     signingIn: "Anmelden…",
@@ -643,5 +652,6 @@ export const de: Dict = {
   },
   common: {
     appDescription: "Selbst gehosteter KI-Trainingscoach mit Garmin und Claude",
+    cannotUndo: "Das lässt sich nicht rückgängig machen.",
   },
 }

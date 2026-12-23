@@ -68,7 +68,7 @@ function weekLabel(weekStart: string, locale: string, t: Dict): string {
   return `${t.trends.weekOf} ${new Date(weekStart).toLocaleDateString(locale, { day: "numeric", month: "short", timeZone: "UTC" })}`
 }
 
-const tick = { fontSize: 10, fill: "hsl(var(--muted-foreground))" }
+const tick = { fontSize: 11, fill: "hsl(var(--muted-foreground))" }
 
 export function WeeklyChart({
   title,

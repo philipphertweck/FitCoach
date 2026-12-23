@@ -12,7 +12,7 @@ export function FormScale({ tsb }: Readonly<{ tsb: number }>) {
     <div className="relative h-2 rounded-full bg-[linear-gradient(to_right,hsl(var(--destructive)),#ffcc00,hsl(var(--metric-form)),hsl(var(--metric-fitness)))]">
       <div
         data-testid="form-marker"
-        className="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-card shadow"
+        className="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-foreground bg-card"
         style={{ left: `${pos}%` }}
       />
     </div>

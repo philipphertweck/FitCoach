@@ -10,7 +10,7 @@
     --card-foreground: 222 30% 10%;
     --popover: 0 0% 100%;
     --popover-foreground: 222 30% 10%;
-    --primary: 221 83% 53%;
+    --primary: 221 83% 51%;
     --primary-foreground: 0 0% 100%;
     --secondary: 220 18% 94%;
     --secondary-foreground: 222 30% 10%;
@@ -18,11 +18,11 @@
     --muted-foreground: 220 9% 42%;
     --accent: 220 18% 94%;
     --accent-foreground: 222 30% 10%;
-    --destructive: 3 100% 59%; /* #ff3b30 */
+    --destructive: 3 72% 46%;
     --destructive-foreground: 0 0% 100%;
     --border: 220 14% 89%;
     --input: 220 14% 89%;
-    --ring: 221 83% 53%;
+    --ring: 221 83% 51%;
     --radius: 1rem;
     /* Main card of the day: dark in both themes. */
     --hero-from: 222 47% 11%;
@@ -59,21 +59,21 @@
     --card-foreground: 220 20% 96%;
     --popover: 222 18% 11%;
     --popover-foreground: 220 20% 96%;
-    --primary: 221 83% 60%;
-    --primary-foreground: 0 0% 100%;
+    --primary: 217 91% 68%;
+    --primary-foreground: 222 47% 11%;
     --secondary: 222 14% 17%;
     --secondary-foreground: 0 0% 100%;
     --muted: 222 14% 17%;
     --muted-foreground: 220 9% 64%;
     --accent: 222 14% 17%;
     --accent-foreground: 0 0% 100%;
-    --destructive: 3 100% 61%;
-    --destructive-foreground: 0 0% 100%;
+    --destructive: 3 100% 66%;
+    --destructive-foreground: 222 47% 11%;
     --hero-from: 222 34% 14%;
     --hero-to: 222 36% 21%;
     --border: 222 12% 21%;
     --input: 222 12% 21%;
-    --ring: 221 83% 60%;
+    --ring: 217 91% 68%;
     --metric-fatigue: 35 100% 52%;
     --metric-fitness: 211 100% 60%;
     --metric-form: 135 59% 55%;
@@ -137,26 +137,23 @@
     background: linear-gradient(135deg, hsl(var(--hero-from)), hsl(var(--hero-to)));
     color: #fff;
   }
-  /* Floating capsule (tab bars). */
+  /* Only for controls that float above scrolling content, i.e. the navigation. Dense enough that the
+     labels stay readable over any content: see e2e/ui-quality.spec.ts before lowering the opacity. */
   .glass {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.28));
-    backdrop-filter: blur(18px) saturate(180%);
-    -webkit-backdrop-filter: blur(18px) saturate(180%);
-    border: 1px solid rgba(255, 255, 255, 0.7);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -1px 1px rgba(0, 0, 0, 0.04), 0 8px
-      24px rgba(0, 0, 0, 0.12);
+    background: hsl(var(--card) / 0.78);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid hsl(var(--foreground) / 0.08);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6), 0 8px 24px rgb(15 23 42 / 0.14);
     border-radius: 9999px;
   }
   .dark .glass {
-    background: linear-gradient(180deg, rgba(60, 60, 67, 0.62), rgba(28, 28, 30, 0.45));
-    border-color: rgba(255, 255, 255, 0.18);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 1px rgba(0, 0, 0, 0.3), 0 8px
-      24px rgba(0, 0, 0, 0.5);
+    border-color: hsl(var(--foreground) / 0.14);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 8px 24px rgb(0 0 0 / 0.5);
   }
   /* biome-ignore lint/correctness/noUnknownMediaFeatureName: valid CSS MQ L5, not yet in Biome's list */
   @media (prefers-reduced-transparency: reduce) {
-    .glass,
-    .dark .glass {
+    .glass {
       background: hsl(var(--card));
       backdrop-filter: none;
       -webkit-backdrop-filter: none;

@@ -18,7 +18,7 @@ export function Feeling({ readiness }: Readonly<{ readiness: Readiness }>) {
           <Button
             key={f}
             size="sm"
-            className="h-9"
+            className="h-11"
             variant={current === f ? "default" : "secondary"}
             aria-pressed={current === f}
             onClick={() => save.mutate({ feeling: current === f ? null : f })}

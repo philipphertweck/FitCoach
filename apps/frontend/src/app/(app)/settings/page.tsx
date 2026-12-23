@@ -1,9 +1,9 @@
 "use client"
 
 import { PageHeader } from "@/components/page-header"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Confirm } from "@/components/ui/confirm"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Segmented } from "@/components/ui/segmented"
@@ -317,7 +317,7 @@ export default function SettingsPage() {
           <CardDescription>{t.settings.profileDescription}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 items-end gap-4">
             <div className="space-y-1">
               <Label htmlFor="sex">{t.settings.sex}</Label>
               <select
@@ -326,7 +326,7 @@ export default function SettingsPage() {
                 onChange={(e) =>
                   setProfileForm((p) => ({ ...p, sex: (e.target.value || null) as Profile["sex"] }))
                 }
-                className="flex h-10 w-full rounded-xl border-0 bg-muted px-3 py-2 text-sm"
+                className="flex h-10 w-full rounded-xl border-0 bg-muted px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <option value="">{t.settings.sexNone}</option>
                 <option value="male">{t.settings.sexMale}</option>
@@ -494,8 +494,8 @@ export default function SettingsPage() {
               {saveProfileMutation.isPending ? t.settings.saving : t.settings.saveProfile}
             </Button>
             {profileSaved && (
-              <span className="text-sm text-emerald-600 flex items-center gap-1">
-                <CheckCircle className="h-3 w-3" /> {t.settings.saved}
+              <span className="text-sm flex items-center gap-1.5">
+                <CheckCircle className="h-4 w-4 text-metric-form" /> {t.settings.saved}
               </span>
             )}
           </div>
@@ -538,15 +538,20 @@ export default function SettingsPage() {
                 >
                   {syncGarmin.isPending ? t.settings.syncing : t.settings.syncNow}
                 </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  aria-label={t.settings.removeGarminKey}
-                  onClick={() => removeGarmin.mutate()}
-                  disabled={removeGarmin.isPending}
+                <Confirm
+                  title={t.settings.removeGarminConfirm}
+                  action={t.settings.removeKey}
+                  onConfirm={() => removeGarmin.mutate()}
                 >
-                  {t.settings.removeKey}
-                </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    aria-label={t.settings.removeGarminKey}
+                    disabled={removeGarmin.isPending}
+                  >
+                    {t.settings.removeKey}
+                  </Button>
+                </Confirm>
               </div>
               {/* Expired/revoked key: paste a new one (connect upserts it). */}
               {garmin.lastError === "key_invalid" && garminKeyForm}
@@ -567,24 +572,20 @@ export default function SettingsPage() {
         </CardHeader>
         <CardContent className="space-y-4">
           {hasAnthropicKey ? (
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Badge
-                  variant="outline"
-                  className="border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                >
-                  <CheckCircle className="h-3 w-3 mr-1" /> {t.settings.keySaved}
-                </Badge>
-                <span className="text-sm text-muted-foreground">{t.settings.keyConfigured}</span>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => deleteKeyMutation.mutate()}
-                disabled={deleteKeyMutation.isPending}
+            <div className="flex items-center justify-between gap-3">
+              <p className="flex items-center gap-2 text-sm">
+                <CheckCircle className="h-4 w-4 shrink-0 text-metric-form" aria-hidden="true" />
+                {t.settings.keySaved}
+              </p>
+              <Confirm
+                title={t.settings.removeClaudeConfirm}
+                action={t.settings.removeKey}
+                onConfirm={() => deleteKeyMutation.mutate()}
               >
-                {t.settings.removeKey}
-              </Button>
+                <Button variant="outline" size="sm" disabled={deleteKeyMutation.isPending}>
+                  {t.settings.removeKey}
+                </Button>
+              </Confirm>
             </div>
           ) : (
             <div className="space-y-3">
@@ -606,8 +607,8 @@ export default function SettingsPage() {
                 {saveKeyMutation.isPending ? t.settings.saving : t.settings.saveKey}
               </Button>
               {keySaved && (
-                <p className="text-sm text-emerald-600 flex items-center gap-1">
-                  <CheckCircle className="h-3 w-3" /> {t.settings.saved}
+                <p className="text-sm flex items-center gap-1.5">
+                  <CheckCircle className="h-4 w-4 text-metric-form" /> {t.settings.saved}
                 </p>
               )}
             </div>
