@@ -348,7 +348,11 @@ export const de: Dict = {
       planned: "Geplant",
       done: (h: string) => `${h} erledigt`,
       left: (h: string, event: string | null, weeks: number, perWeek: string) =>
-        `Noch ${h} Training ${event ? `bis ${event}` : `in ${weeks} Wochen`}, im Schnitt ${perWeek} pro Woche.`,
+        [
+          `Noch ${h} Training`,
+          event ? `bis ${event},` : `in ${weeks} Wochen,`,
+          `im Schnitt ${perWeek} pro Woche.`,
+        ].join(" "),
     },
     setup: {
       title: "Wofür trainierst du?",

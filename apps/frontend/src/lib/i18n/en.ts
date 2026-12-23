@@ -343,7 +343,11 @@ export const en = {
       planned: "Planned",
       done: (h: string) => `${h} done`,
       left: (h: string, event: string | null, weeks: number, perWeek: string) =>
-        `${h} of training to go ${event ? `until ${event}` : `in ${weeks} weeks`}, ${perWeek} a week on average.`,
+        [
+          `${h} of training to go`,
+          event ? `until ${event},` : `in ${weeks} weeks,`,
+          `${perWeek} a week on average.`,
+        ].join(" "),
     },
     setup: {
       title: "What are you training for?",

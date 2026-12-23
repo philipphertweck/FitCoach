@@ -179,8 +179,8 @@ function weekFactor(input: EngineInput, w: Outline): number {
 /** Load a normal week should have, before a recovery week or taper cuts it. */
 function weekTarget(input: EngineInput, w: Outline, fitness: number): number {
   const building = w.phase !== "recovery" && !["maintain", "comeback"].includes(input.goal)
-  const step = building ? STEP[input.sport === "run" ? "run" : "ride"] : 0
-  const daily = Math.max(fitness * weekFactor(input, w), fitness + step)
+  const step = input.sport === "run" ? STEP.run : STEP.ride
+  const daily = Math.max(fitness * weekFactor(input, w), building ? fitness + step : 0)
   // Recovery after a race stays below fitness, however low that is.
   return Math.max(MIN_WEEK_LOAD, daily * 7) * input.feedback
 }

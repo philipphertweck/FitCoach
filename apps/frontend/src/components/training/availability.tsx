@@ -24,7 +24,8 @@ export function AvailabilityEditor({
   const set = (day: number, minutes: number) => {
     // Less than 20 minutes is no session: the first stop is half an hour.
     const skip = value[day] > 15 ? 0 : 30
-    onChange(value.map((m, i) => (i === day ? (minutes === 15 ? skip : minutes) : m)))
+    const next = minutes === 15 ? skip : minutes
+    onChange(value.map((m, i) => (i === day ? next : m)))
   }
   return (
     <div className="space-y-4">
