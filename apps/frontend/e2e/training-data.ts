@@ -50,7 +50,7 @@ export const overview = (change: Partial<PlanWorkout> = {}): Overview => ({
   ftp: {
     value: 260,
     source: "profile",
-    estimate: { watts: 241, date: day(-12) },
+    estimate: { watts: 241, date: day(-12), rides: 8 },
     weightKg: 70,
   },
   plan: {

@@ -34,6 +34,7 @@ export function FtpCard() {
     value && weightKg
       ? (value / weightKg).toLocaleString(locale, { maximumFractionDigits: 1 })
       : null
+  const projected = !!estimate && estimate.rides > 0
   const on =
     estimate &&
     formatDay(estimate.date, locale, { day: "numeric", month: "short", year: "numeric" })
@@ -49,9 +50,11 @@ export function FtpCard() {
       </p>
       {estimate && on ? (
         <div className="rounded-xl bg-muted/60 p-3 text-sm">
-          <p className="font-semibold">{f.estimate(estimate.watts)}</p>
-          <p className="text-xs text-muted-foreground">{f.estimateHint(on)}</p>
-          {source === "profile" && (
+          <p className="font-semibold">{f[projected ? "estimate" : "shown"](estimate.watts)}</p>
+          <p className="text-xs text-muted-foreground">
+            {projected ? f.estimateHint(estimate.rides) : f.shownHint(on)}
+          </p>
+          {source === "profile" && (projected || estimate.watts > (value ?? 0)) && (
             <Button
               type="button"
               size="sm"

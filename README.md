@@ -44,7 +44,7 @@ FitCoach pulls your activities and recovery data from Garmin, computes training 
 - **Flexible days** — change the time for a day, pick another workout or sport (also on a rest day), or enter holidays and sick days; after an illness or a long break the plan starts again with easy days
 - **Level and hours to your goal** — your level now, the level each event asks for and where the plan leads with the time you have; plus the training hours of every week up to the last event
 - **Explained workouts** — intervals with power, pace, heart-rate and cadence targets, how to do the session, what to eat on long ones, the reason for it and links to the research behind it
-- **FTP** — enter your own or use the estimate from your best efforts of the last 120 days
+- **FTP** — enter your own or use the estimate, projected from heart rate and power of your steady rides of the last 120 days (or your best effort if that is higher)
 - **Readiness** — HRV, resting heart rate, sleep, form and how you feel combined into one answer: train as planned or go easy
 - **Daily recap** — a streamed "train or rest today?" recommendation on the Home screen; regenerated only when your data changes (new activity, profile edit)
 - **Coach chat** — persistent multi-turn conversation aware of your activity history and athlete profile

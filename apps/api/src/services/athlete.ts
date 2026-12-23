@@ -27,6 +27,7 @@ export type Session = {
   heartRate: number | null
   maxHeartRate: number | null
   rpe: number | null
+  avgPower: number | null
   normPower: number | null
   /** Seconds in the watch's five heart-rate zones; null without zone data. */
   hrZones: number[] | null
@@ -52,6 +53,7 @@ export async function loadSessions(
       heartRate: activities.averageHeartRate,
       maxHeartRate: activities.maxHeartRate,
       rpe: activities.perceivedExertion,
+      avgPower: raw("avgPower"),
       normPower: raw("normPower"),
       ...Object.fromEntries(zones("hrTimeInZone")),
       ...Object.fromEntries(POWER_SECONDS.map((s) => [`p${s}`, raw(`maxAvgPower_${s}`)])),
@@ -78,6 +80,7 @@ export async function loadSessions(
       heartRate: r.heartRate,
       maxHeartRate: r.maxHeartRate,
       rpe: r.rpe,
+      avgPower: r.avgPower,
       normPower: r.normPower,
       hrZones: hr.some((s) => s > 0) ? hr : null,
       power: POWER_SECONDS.map((s) => nums[`p${s}`] ?? null),
@@ -115,15 +118,53 @@ const max = (v: (number | null)[]) => {
 /** Estimates look at the efforts of this many days. */
 export const THRESHOLD_DAYS = 120
 
-/** FTP from the best of the efforts given: 95 % of 20 minutes or a full hour, whichever is higher. */
-export function estimateFtp(sessions: Session[]): { watts: number; date: string } | null {
-  let best: { watts: number; date: string } | null = null
+/** Fewer rides than this say too little: a single one is off by 10 % easily. */
+const MIN_STEADY_RIDES = 3
+
+/**
+ * FTP at threshold heart rate, projected from each steady ride. Power rises about in line with the
+ * share of the heart-rate reserve in use (Swain & Leutholtz 1997). Hilly or interval rides are left
+ * out because the heart rate lags behind, very easy ones because the projection gets too long.
+ */
+function ftpFromHeartRate(sessions: Session[], t: HeartRates): FtpEstimate | null {
+  if (!t.thresholdHeartRate) return null
+  const reserve = t.thresholdHeartRate.value - t.restingHeartRate
+  if (reserve <= 0) return null
+  const rides = sessions.flatMap((s) => {
+    if (s.sport !== "ride" || s.seconds < 2700 || !s.avgPower || !s.normPower || !s.heartRate)
+      return []
+    const share = (s.heartRate - t.restingHeartRate) / reserve
+    if (s.normPower > s.avgPower * 1.1 || share < 0.65) return []
+    return [{ watts: s.avgPower / share, date: s.date }]
+  })
+  if (rides.length < MIN_STEADY_RIDES) return null
+  return {
+    watts: Math.round(median(rides.map((r) => r.watts))),
+    date: rides[rides.length - 1].date,
+    rides: rides.length,
+  }
+}
+
+/** `rides` = steady rides the estimate is projected from; 0 = best effort, only a lower limit. */
+export type FtpEstimate = { watts: number; date: string; rides: number }
+type HeartRates = Pick<Thresholds, "restingHeartRate" | "thresholdHeartRate">
+
+/** FTP projected from heart rate, unless a real effort proves more. */
+export function estimateFtp(sessions: Session[], t: HeartRates): FtpEstimate | null {
+  const shown = bestEffort(sessions)
+  const projected = ftpFromHeartRate(sessions, t)
+  return projected && projected.watts > (shown?.watts ?? 0) ? projected : shown
+}
+
+/** 95 % of the best 20 minutes or a full hour, whichever is higher. */
+function bestEffort(sessions: Session[]): FtpEstimate | null {
+  let best: FtpEstimate | null = null
   for (const s of sessions) {
     if (s.sport !== "ride") continue
     const p20 = s.power[POWER_SECONDS.indexOf(1200)] ?? 0
     const p60 = s.power[POWER_SECONDS.indexOf(3600)] ?? 0
     const watts = Math.round(Math.max(p20 * 0.95, p60))
-    if (watts > (best?.watts ?? 0)) best = { watts, date: s.date }
+    if (watts > (best?.watts ?? 0)) best = { watts, date: s.date, rides: 0 }
   }
   return best
 }
@@ -164,14 +205,17 @@ export function deriveThresholds(
     (s) => s.sport === "swim" && s.meters >= 400 && s.seconds >= 240 && s.meters / s.seconds < 2
   )
   const swimMeters = max(swims.map((s) => metersIn(s.seconds, s.meters, 1800)))
-  return {
-    maxHeartRate,
+  const heart: HeartRates = {
     restingHeartRate: restingHeartRate ?? 60,
     thresholdHeartRate: pick(
       profile?.thresholdHeartRate,
       maxHeartRate && maxHeartRate.value * 0.89
     ),
-    ftp: pick(profile?.ftpWatts, estimateFtp(sessions)?.watts ?? null),
+  }
+  return {
+    maxHeartRate,
+    ...heart,
+    ftp: pick(profile?.ftpWatts, estimateFtp(sessions, heart)?.watts ?? null),
     runPace: pick(profile?.thresholdPaceSecondsPerKm, hourMeters && 3_600_000 / hourMeters),
     swimPace: pick(profile?.swimPaceSecondsPer100m, swimMeters && 180_000 / swimMeters),
   }

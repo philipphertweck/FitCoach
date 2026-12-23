@@ -39,6 +39,7 @@ const session = (o: Partial<Session> = {}): Session => ({
   heartRate: null,
   maxHeartRate: null,
   rpe: null,
+  avgPower: null,
   normPower: null,
   hrZones: null,
   power: POWER_SECONDS.map(() => null),
@@ -90,11 +91,38 @@ describe("deriveThresholds", () => {
   it("takes the best hour as FTP when it beats 95 % of the best 20 minutes", () => {
     const ride = (date: string, p20: number, p60: number | null) =>
       session({ sport: "ride", date, power: [...Array(6).fill(null), p20, null, p60] })
-    expect(estimateFtp([ride("2027-01-02", 240, null), ride("2027-01-05", 250, 245)])).toEqual({
-      watts: 245,
-      date: "2027-01-05",
-    })
-    expect(estimateFtp([])).toBeNull()
+    const rides = [ride("2027-01-02", 240, null), ride("2027-01-05", 250, 245)]
+    expect(estimateFtp(rides, heart)).toEqual({ watts: 245, date: "2027-01-05", rides: 0 })
+    expect(estimateFtp([], heart)).toBeNull()
+  })
+
+  // Threshold 170, resting 50: a reserve of 120 beats, so 140 bpm is 75 % of it.
+  const heart = { restingHeartRate: 50, thresholdHeartRate: est(170) }
+  const steady = (o: Partial<Session> = {}) =>
+    session({ sport: "ride", heartRate: 140, avgPower: 180, normPower: 184, ...o })
+
+  it("projects FTP from the median of steady rides", () => {
+    const rides = [steady(), steady({ avgPower: 186, normPower: 190 }), steady({ avgPower: 174 })]
+    expect(estimateFtp(rides, heart)).toEqual({ watts: 240, date: "2027-01-05", rides: 3 })
+    expect(deriveThresholds(rides, { thresholdHeartRate: 170 } as UserProfile, 50).ftp).toEqual(
+      est(240)
+    )
+  })
+  it("needs three rides that are steady, long and not too easy", () => {
+    const two = [steady(), steady()]
+    for (const other of [
+      steady({ normPower: 220 }),
+      steady({ seconds: 1800 }),
+      steady({ heartRate: 120 }),
+      steady({ heartRate: null }),
+      steady({ sport: "run" }),
+    ])
+      expect(estimateFtp([...two, other], heart)).toBeNull()
+    expect(estimateFtp([...two, steady()], { ...heart, thresholdHeartRate: null })).toBeNull()
+  })
+  it("prefers a real effort that beats the projection", () => {
+    const test = steady({ power: POWER_SECONDS.map((s) => (s === 1200 ? 280 : null)) })
+    expect(estimateFtp([steady(), steady(), test], heart)).toMatchObject({ watts: 266, rides: 0 })
   })
   it("returns null without data", () => {
     expect(deriveThresholds([], null, null)).toMatchObject({ ftp: null, runPace: null })

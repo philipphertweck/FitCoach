@@ -257,6 +257,9 @@ test.describe("Active plan", () => {
     await page.goto("/plan")
     const card = page.getByTestId("ftp-card")
     await expect(card).toContainText("260 W 3.7 W/kg · your value")
+    await expect(card).toContainText("about 241 W")
+    await expect(card).toContainText("8 steady rides")
+    await expect(card.getByRole("button", { name: "Use the estimate" })).toBeVisible()
     await expect(card.getByRole("button", { name: "Save" })).toBeDisabled()
     await card.getByLabel("Your FTP in watts").fill("270")
     const own = await jsonBody(page, "/training/ftp", "PUT", () =>
@@ -264,6 +267,19 @@ test.describe("Active plan", () => {
     )
     expect(own).toEqual({ watts: 270, date: day(0) })
     await expect(card).toContainText("241 W 3.4 W/kg · estimated")
+    await expect(card.getByRole("button", { name: "Use the estimate" })).toHaveCount(0)
+  })
+
+  test("a best effort below the own FTP is a lower limit, not a suggestion", async ({
+    authedPage: page,
+  }) => {
+    const ride = overview()
+    if (ride.plan) ride.plan.sport = "ride"
+    ride.ftp.estimate = { watts: 209, date: day(-8), rides: 0 }
+    await mockGet(page, /\/training\/overview\?/, ride)
+    await page.goto("/plan")
+    const card = page.getByTestId("ftp-card")
+    await expect(card).toContainText("At least 209 W shown recently")
     await expect(card.getByRole("button", { name: "Use the estimate" })).toHaveCount(0)
   })
 

@@ -276,7 +276,8 @@ export async function loadOverview(db: DB, userId: string, today: string): Promi
     value: athlete.thresholds.ftp?.value ?? null,
     source: athlete.thresholds.ftp?.source ?? null,
     estimate: estimateFtp(
-      athlete.sessions.filter((s) => s.date >= shiftDate(today, -THRESHOLD_DAYS))
+      athlete.sessions.filter((s) => s.date >= shiftDate(today, -THRESHOLD_DAYS)),
+      athlete.thresholds
     ),
     weightKg: athlete.profile?.weightKg ?? null,
   }

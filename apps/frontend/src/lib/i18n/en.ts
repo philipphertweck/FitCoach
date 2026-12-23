@@ -331,9 +331,12 @@ export const en = {
     ftp: {
       title: "FTP (cycling)",
       source: { profile: "your value", estimated: "estimated" },
-      estimate: (w: number) => `Estimated from your training: ${w} W`,
-      estimateHint: (day: string) =>
-        `Best effort of the last 120 days, from ${day}. Without hard rides the estimate is too low.`,
+      estimate: (w: number) => `Estimated from your training: about ${w} W`,
+      estimateHint: (rides: number) =>
+        `Projected from heart rate and power of ${rides} steady rides in the last 120 days. Accurate to about 10 %, and only if your max heart rate is right.`,
+      shown: (w: number) => `At least ${w} W shown recently`,
+      shownHint: (day: string) =>
+        `From your best effort of the last 120 days, on ${day}. If that was not an all-out test, your FTP is higher.`,
       noEstimate: "An estimate needs a ride with a power meter in the last 120 days.",
       useEstimate: "Use the estimate",
       own: "Your FTP in watts",

@@ -251,11 +251,14 @@ export type TrainingLoad = { atl: number; ctl: number; tsb: number }
 export type Overview = {
   readiness: Readiness
   load: TrainingLoad | null
-  /** FTP in use, and what the best efforts of the last months say. */
+  /**
+   * FTP in use, and the estimate from the last months. `rides` = steady rides it is projected from;
+   * 0 = best effort, which is only a lower limit.
+   */
   ftp: {
     value: number | null
     source: "profile" | "estimated" | null
-    estimate: { watts: number; date: string } | null
+    estimate: { watts: number; date: string; rides: number } | null
     weightKg: number | null
   }
   plan: PlanView | null

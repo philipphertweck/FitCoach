@@ -335,9 +335,12 @@ export const de: Dict = {
     ftp: {
       title: "FTP (Rad)",
       source: { profile: "dein Wert", estimated: "geschätzt" },
-      estimate: (w: number) => `Aus deinem Training geschätzt: ${w} W`,
-      estimateHint: (day: string) =>
-        `Beste Leistung der letzten 120 Tage, vom ${day}. Ohne harte Fahrten fällt die Schätzung zu niedrig aus.`,
+      estimate: (w: number) => `Aus deinem Training geschätzt: etwa ${w} W`,
+      estimateHint: (rides: number) =>
+        `Hochgerechnet aus Puls und Leistung von ${rides} gleichmäßigen Fahrten der letzten 120 Tage. Auf etwa 10 % genau, und nur, wenn dein Maximalpuls stimmt.`,
+      shown: (w: number) => `Zuletzt mindestens gezeigt: ${w} W`,
+      shownHint: (day: string) =>
+        `Aus deiner besten Leistung der letzten 120 Tage, vom ${day}. War das kein Test am Limit, liegt deine FTP höher.`,
       noEstimate:
         "Für eine Schätzung fehlt eine Fahrt mit Leistungsmesser in den letzten 120 Tagen.",
       useEstimate: "Schätzung verwenden",
