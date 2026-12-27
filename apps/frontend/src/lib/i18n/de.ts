@@ -105,6 +105,13 @@ export const de: Dict = {
       form: "Form gestern",
       feeling: "Gefühl",
     },
+    strain: {
+      title: "Dein Körper braucht Erholung",
+      signals: (list: string) =>
+        `An mindestens zwei der letzten drei Tage außerhalb deines Normalbereichs: ${list}.`,
+      plan: "Heute und morgen lässt der Plan harte und lange Einheiten weg.",
+      hint: "Faustregel, keine Diagnose. Wenn du dich krank fühlst, mach Pause.",
+    },
     feeling: { question: "Wie fühlst du dich heute?", 1: "Frisch", 2: "Normal", 3: "Platt" },
     trainAnyway: "Trotzdem trainieren?",
     offHint: "Kein Training geplant. Du kannst den Tag trotzdem öffnen.",
@@ -208,6 +215,8 @@ export const de: Dict = {
       taper: "Taper: 41–60 % weniger Umfang, kurze intensive Teile bleiben drin.",
       low_readiness:
         "Auf locker geändert, weil du dich platt fühlst oder mehrere Erholungswerte außerhalb deines Normalbereichs liegen.",
+      strained:
+        "Locker, weil mehrere Erholungswerte seit Tagen außerhalb deines Normalbereichs liegen. Faustregel.",
       day_changed: "An deine Änderung für diesen Tag angepasst.",
       picked: "Von dir gewählt. Die übrigen Tage sind darum herum geplant.",
       easing_in: "Vorsichtiger Einstieg nach der Pause: erst einmal nur locker.",

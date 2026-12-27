@@ -41,6 +41,7 @@ const REASON_SOURCES: Record<PlanReason, TrainingSource[]> = {
   recovery_week: [],
   taper: ["taper"],
   low_readiness: ["recovery", "feeling"],
+  strained: ["recovery"],
   day_changed: [],
   picked: [],
   easing_in: [],

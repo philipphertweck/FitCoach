@@ -33,6 +33,7 @@ const input = (over: Partial<EngineInput> = {}): EngineInput => ({
   today: MONDAY,
   fitness: 40,
   readiness: "good",
+  strained: false,
   doneLoad: 0,
   doneToday: false,
   trainedDates: [],
@@ -448,5 +449,42 @@ describe("chosen workouts", () => {
     expect(today({ readiness: "low" })).toMatchObject({ type: "recovery", reason: "low_readiness" })
     expect(today({}, 30)).toMatchObject({ type: "endurance", reason: "day_changed" })
     expect(today({ goal: "event", events: [race("2027-01-06")] })?.type).toBe("endurance")
+  })
+})
+
+describe("early warning", () => {
+  const pick = {
+    minutes: 60,
+    easy: false,
+    pick: { sport: "run" as const, type: "threshold" as const },
+  }
+  const TUESDAY = shiftDate(MONDAY, 1)
+
+  it("keeps today and tomorrow free of hard and long sessions", () => {
+    for (let i = 0; i < 7; i++) {
+      const today = shiftDate(MONDAY, i)
+      const { workouts } = buildPlan(input({ today, strained: true, fitness: 60 }))
+      const near = workouts.filter((w) => w.date <= shiftDate(today, 1))
+      for (const w of near) {
+        expect(HARD.has(w.type) || w.type === "long").toBe(false)
+        expect(w.reason).toBe("strained")
+      }
+      expect(workouts.some((w) => HARD.has(w.type))).toBe(true)
+    }
+  })
+  it("softens hard sessions the athlete picked", () => {
+    const { workouts } = buildPlan(
+      input({ strained: true, dayChanges: { [MONDAY]: pick, [TUESDAY]: pick } })
+    )
+    for (const date of [MONDAY, TUESDAY])
+      expect(workouts.find((w) => w.date === date)).toMatchObject({
+        type: "endurance",
+        reason: "strained",
+      })
+  })
+  it("leaves a race alone", () => {
+    const events = [race(TUESDAY)]
+    const { workouts } = buildPlan(input({ goal: "event", events, strained: true }))
+    expect(workouts.find((w) => w.date === TUESDAY)?.type).toBe("event")
   })
 })
