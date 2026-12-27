@@ -1,3 +1,18 @@
+import type {
+  DayChanges,
+  EventSport,
+  Phase,
+  PlanChange,
+  PlanEvent,
+  PlanGoal,
+  PlanLevel,
+  PlanReason,
+  PlanSport,
+  Step,
+  TimeOff,
+  WorkoutSport,
+  WorkoutType,
+} from "@fitcoach/shared"
 import {
   date,
   integer,
@@ -74,6 +89,8 @@ export const dailyWellness = pgTable(
     caloriesTotal: integer("calories_total"),
     caloriesActive: integer("calories_active"),
     caloriesResting: integer("calories_resting"),
+    // entered by the athlete: 1 fresh, 2 normal, 3 worn out
+    feeling: integer("feeling"),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
   (table) => [unique().on(table.userId, table.date)]
@@ -119,6 +136,9 @@ export const userProfiles = pgTable("user_profiles", {
   maxHeartRate: integer("max_heart_rate"),
   ftpWatts: integer("ftp_watts"),
   vo2max: real("vo2max"),
+  thresholdHeartRate: integer("threshold_heart_rate"),
+  thresholdPaceSecondsPerKm: integer("threshold_pace_seconds_per_km"),
+  swimPaceSecondsPer100m: integer("swim_pace_seconds_per_100m"),
   goals: text("goals"),
   preferences: text("preferences"),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
@@ -194,6 +214,71 @@ export const wellnessNotes = pgTable(
   (table) => [unique().on(table.userId, table.metric, table.period)]
 )
 
+export const trainingPlans = pgTable("training_plans", {
+  // one active plan per user; creating a new one replaces it
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  sport: text("sport").$type<PlanSport>().notNull(),
+  goal: text("goal").$type<PlanGoal>().notNull(),
+  level: text("level").$type<PlanLevel>().notNull(),
+  availability: jsonb("availability").$type<number[]>().notNull(),
+  // only filled by plans from before there could be several events; read through planEvents()
+  event: jsonb("event").$type<PlanEvent>(),
+  events: jsonb("events").$type<PlanEvent[]>().notNull().default([]),
+  dayChanges: jsonb("day_changes").$type<DayChanges>().notNull().default({}),
+  timeOff: jsonb("time_off").$type<TimeOff[]>().notNull().default([]),
+  // what the latest build changed, shown to the athlete
+  changes: jsonb("changes").$type<PlanChange[]>().notNull().default([]),
+  startDate: date("start_date").notNull(),
+  // last date the workouts were built for, and a hash of that result
+  builtFor: date("built_for"),
+  buildHash: text("build_hash"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+})
+
+export const plannedWorkouts = pgTable(
+  "planned_workouts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .references(() => trainingPlans.userId, { onDelete: "cascade" })
+      .notNull(),
+    date: date("date").notNull(),
+    sport: text("sport").$type<WorkoutSport>().notNull(),
+    type: text("type").$type<WorkoutType>().notNull(),
+    minutes: integer("minutes").notNull(),
+    load: integer("load").notNull(),
+    phase: text("phase").$type<Phase>().notNull(),
+    reason: text("reason").$type<PlanReason>(),
+    steps: jsonb("steps").$type<Step[]>().notNull(),
+    // 1 too easy, 2 right, 3 too hard
+    rating: integer("rating"),
+  },
+  (table) => [unique().on(table.userId, table.date)]
+)
+
+export const raceEvents = pgTable(
+  "race_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    name: text("name").notNull(),
+    sport: text("sport").$type<EventSport>().notNull(),
+    date: date("date").notNull(),
+    location: text("location"),
+    distanceKm: real("distance_km"),
+    elevationM: real("elevation_m"),
+    url: text("url"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [unique().on(table.userId, table.name, table.date)]
+)
+
+export type TrainingPlan = typeof trainingPlans.$inferSelect
+export type PlannedWorkout = typeof plannedWorkouts.$inferSelect
 export type UserProfile = typeof userProfiles.$inferSelect
 export type User = typeof users.$inferSelect
 export type NewUser = typeof users.$inferInsert

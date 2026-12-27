@@ -3,6 +3,7 @@
 import { Card, MetricLabel } from "@/components/ui/card"
 import type { Dict } from "@/lib/i18n"
 import { useI18n } from "@/lib/i18n/client"
+import { formatMinutes } from "@/lib/utils"
 import type { WellnessMetric } from "@fitcoach/shared"
 import type { ComponentProps, ReactNode } from "react"
 
@@ -37,7 +38,6 @@ export interface WellnessData {
 
 type Color = ComponentProps<typeof MetricLabel>["color"]
 
-const hm = (s: number) => `${Math.floor(s / 3600)}h ${Math.round((s % 3600) / 60)}m`
 // Garmin's sleep score bands.
 function sleepLabel(n: number, t: Dict): string {
   if (n >= 90) return t.home.sleepExcellent
@@ -49,7 +49,7 @@ const cap = (s: string) => s.charAt(0) + s.slice(1).toLowerCase()
 
 // No sleep score (spec Fallbacks): show duration + stages instead.
 function sleepTile(w: WellnessDay | null, t: Dict) {
-  const duration = w?.sleepSeconds == null ? undefined : hm(w.sleepSeconds)
+  const duration = w?.sleepSeconds == null ? undefined : formatMinutes(w.sleepSeconds / 60)
   if (w?.sleepScore == null) return { value: duration ?? null, caption: t.home.duration }
   return { value: w.sleepScore, unit: sleepLabel(w.sleepScore, t), caption: duration }
 }

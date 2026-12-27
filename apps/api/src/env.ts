@@ -18,6 +18,12 @@ export const env = createEnv({
     POSTHOG_API_KEY: z.string().optional(),
     POSTHOG_HOST: z.url().default("https://eu.i.posthog.com"),
     FRONTEND_URL: z.url().default("http://localhost:3001"),
+    // Refreshed by .github/workflows/race-calendar.yml; no user data is sent.
+    RACE_CALENDAR_URL: z
+      .url()
+      .default(
+        "https://raw.githubusercontent.com/philipphertweck/FitCoach/race-calendar/race-calendar.json"
+      ),
     PORT: z.coerce.number().default(3000),
     NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   },

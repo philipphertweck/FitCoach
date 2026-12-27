@@ -6,7 +6,7 @@ const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElemen
     <div
       ref={ref}
       className={cn(
-        "rounded-[20px] border-0 bg-card p-4 text-card-foreground shadow-none",
+        "rounded-[20px] bg-card p-4 text-card-foreground shadow-[0_1px_2px_rgb(15_23_42/0.05)]",
         className
       )}
       {...props}
@@ -77,13 +77,15 @@ function MetricLabel({
   return (
     <span
       className={cn(
-        "text-xs font-semibold uppercase tracking-wide",
-        metricColors[color],
+        "inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground",
         className
       )}
       {...props}
     >
-      <span aria-hidden="true">● </span>
+      <span
+        aria-hidden="true"
+        className={cn("h-2 w-2 shrink-0 rounded-full bg-current", metricColors[color])}
+      />
       {children}
     </span>
   )

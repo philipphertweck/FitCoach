@@ -1,3 +1,4 @@
+import type { Overview } from "@fitcoach/shared"
 import { describe, expect, it, vi } from "vitest"
 import type { Activity, DailyWellness, UserProfile } from "../db/schema.js"
 import {
@@ -74,8 +75,15 @@ const date = "2024-03-01"
 const a1 = makeActivity()
 const a2 = makeActivity({ id: "a2", externalId: "2" })
 
+const none: Overview = {
+  readiness: { level: "unknown", signals: [] },
+  ftp: { value: null, source: null, estimate: null, weightKg: null },
+  load: null,
+  plan: null,
+}
+
 describe("computeRecapHash", () => {
-  const base = { date, activities: [a1, a2], profile: makeProfile(), wellness: [] }
+  const base = { date, activities: [a1, a2], profile: makeProfile(), wellness: [], overview: none }
 
   it("is stable and independent of activity order", () => {
     expect(computeRecapHash(base)).toBe(computeRecapHash({ ...base }))
@@ -108,6 +116,20 @@ describe("computeRecapHash", () => {
       computeRecapHash({ ...base, profile: makeProfile({ updatedAt: new Date("2025-01-01") }) })
     ).toBe(h)
     expect(computeRecapHash({ ...base, profile: null })).not.toBe(h)
+  })
+
+  it("changes when today's planned workout changes", () => {
+    const planned = (minutes: number) =>
+      computeRecapHash({
+        ...base,
+        overview: {
+          ...none,
+          plan: { workouts: [{ date, sport: "run", type: "endurance", minutes }] },
+        } as unknown as Overview,
+      })
+    expect(planned(45)).toBe(planned(45))
+    expect(planned(45)).not.toBe(planned(30))
+    expect(planned(45)).not.toBe(computeRecapHash(base))
   })
 
   it("changes when date changes", () => {
@@ -187,7 +209,7 @@ describe("streamAndSaveRecap empty output", () => {
 describe("computeRecapHash wellness", () => {
   const w = (o: Partial<DailyWellness> = {}) =>
     settledWellness([wRow("2024-03-01"), wRow("2024-03-02", o)], "2024-03-02")
-  const base = { date, activities: [a1], profile: makeProfile() }
+  const base = { date, activities: [a1], profile: makeProfile(), overview: none }
 
   it("is unchanged by intraday values of today", () => {
     const h = computeRecapHash({ ...base, wellness: w() })

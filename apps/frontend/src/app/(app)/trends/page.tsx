@@ -2,6 +2,7 @@
 
 import { Markdown } from "@/components/markdown"
 import { PageHeader } from "@/components/page-header"
+import { AnalysisPanels, SectionTitle } from "@/components/trends/analysis"
 import {
   type ChartActivity,
   WeeklyChart,
@@ -12,6 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { api } from "@/lib/api"
 import { translateApiError } from "@/lib/i18n"
 import { useI18n } from "@/lib/i18n/client"
+import { formatMinutes } from "@/lib/utils"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { FileText, Loader2 } from "lucide-react"
 
@@ -47,6 +49,8 @@ export default function TrendsPage() {
       <PageHeader title={t.trends.title} />
 
       <div className="space-y-4 lg:grid lg:grid-cols-2 lg:gap-4 lg:space-y-0">
+        <AnalysisPanels />
+        <SectionTitle>{t.trends.sections.weeks}</SectionTitle>
         <WeeklyChart
           title={t.trends.distance}
           dataKey="distance"
@@ -54,14 +58,6 @@ export default function TrendsPage() {
           error={isError}
           color="hsl(var(--chart-distance))"
           format={(v) => `${v.toLocaleString(locale)} km`}
-        />
-        <WeeklyChart
-          title={t.trends.duration}
-          dataKey="duration"
-          data={weekly}
-          error={isError}
-          color="hsl(var(--chart-duration))"
-          format={(v) => `${v.toLocaleString(locale)} min`}
         />
         <WeeklyChart
           title={t.trends.avgHeartRate}
@@ -115,7 +111,7 @@ export default function TrendsPage() {
                     },
                     {
                       label: t.trends.duration,
-                      value: `${Math.round(reportMutation.data.metrics.totalDuration / 60)} min`,
+                      value: formatMinutes(reportMutation.data.metrics.totalDuration / 60),
                     },
                     {
                       label: t.trends.sessions,

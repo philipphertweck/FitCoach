@@ -12,7 +12,6 @@ import { SYSTEM_PROMPT, withLanguage } from "../prompts/system.js"
 import { buildWeeklyReportPrompt } from "../prompts/weekly-report.js"
 import { computeInsightHash, generateActivityInsight } from "../services/activity-insight.js"
 import { hasAnthropicKey, requireAnthropicClient } from "../services/anthropic-client.js"
-import { calculateTrainingLoad } from "../services/atl-ctl.js"
 import {
   computeRecapHash,
   getStoredRecap,
@@ -21,6 +20,7 @@ import {
   streamAndSaveRecap,
   upsertRecap,
 } from "../services/daily-recap.js"
+import { loadTrainingLoad } from "../services/training-load.js"
 import {
   computeNoteHash,
   generateWellnessNote,
@@ -527,7 +527,7 @@ const aiRoutes: FastifyPluginAsyncZod = async (fastify) => {
       const weekEnd = new Date(weekStart)
       weekEnd.setDate(weekStart.getDate() + 7)
 
-      const [weekActivities, allActivities, profileRows] = await Promise.all([
+      const [weekActivities, load, profileRows] = await Promise.all([
         db
           .select()
           .from(activities)
@@ -539,7 +539,7 @@ const aiRoutes: FastifyPluginAsyncZod = async (fastify) => {
             )
           )
           .orderBy(asc(activities.startDate)),
-        db.select().from(activities).where(eq(activities.userId, userId)),
+        loadTrainingLoad(db, userId, now.toISOString().slice(0, 10)),
         db.select().from(userProfiles).where(eq(userProfiles.userId, userId)).limit(1),
       ])
 
@@ -551,7 +551,6 @@ const aiRoutes: FastifyPluginAsyncZod = async (fastify) => {
           ? Math.round(hrValues.reduce((a, b) => a + b, 0) / hrValues.length)
           : null
 
-      const load = calculateTrainingLoad(allActivities)
       const profile = profileRows[0] ?? null
 
       const metrics = {

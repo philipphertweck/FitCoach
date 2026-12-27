@@ -1,11 +1,11 @@
-import { and, asc, count, desc, eq, gte, lte } from "drizzle-orm"
+import { and, count, desc, eq, gte, lte } from "drizzle-orm"
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod"
 import { z } from "zod"
 import { db } from "../db/index.js"
 import { activities, userProfiles } from "../db/schema.js"
 import { authMiddleware } from "../middleware/auth.js"
-import { calculateTrainingLoad } from "../services/atl-ctl.js"
 import { loadActivityStreams } from "../services/garmin/fit.js"
+import { loadTrainingLoad } from "../services/training-load.js"
 
 const activitiesRoutes: FastifyPluginAsyncZod = async (fastify) => {
   fastify.addHook("preHandler", authMiddleware)
@@ -57,19 +57,7 @@ const activitiesRoutes: FastifyPluginAsyncZod = async (fastify) => {
         response: { 200: z.object({ atl: z.number(), ctl: z.number(), tsb: z.number() }) },
       },
     },
-    async (request) => {
-      const userId = request.user.sub
-      const fortyTwoDaysAgo = new Date()
-      fortyTwoDaysAgo.setDate(fortyTwoDaysAgo.getDate() - 42)
-
-      const allActivities = await db
-        .select()
-        .from(activities)
-        .where(and(eq(activities.userId, userId), gte(activities.startDate, fortyTwoDaysAgo)))
-        .orderBy(asc(activities.startDate))
-
-      return calculateTrainingLoad(allActivities)
-    }
+    (request) => loadTrainingLoad(db, request.user.sub, new Date().toISOString().slice(0, 10))
   )
 
   fastify.get(

@@ -91,6 +91,18 @@ describe("buildWellnessNotePrompt", () => {
   })
 })
 
+describe("buildWellnessNotePrompt guidelines", () => {
+  it("resting HR prompt carries the general range and the athlete caveat", () => {
+    const p = buildWellnessNotePrompt(noteInput(history("7d", 7), DAY0))
+    expect(p).toContain("50–90")
+    expect(p).toContain("30 bpm")
+  })
+  it("metrics without a guideline say nothing about one", () => {
+    const p = buildWellnessNotePrompt({ ...noteInput(history("7d", 7), DAY0), metric: "stress" })
+    expect(p).not.toContain("General guideline")
+  })
+})
+
 describe("generateWellnessNote", () => {
   it("uses haiku with the language system prompt and returns text + tokens", async () => {
     let args: Record<string, unknown> = {}

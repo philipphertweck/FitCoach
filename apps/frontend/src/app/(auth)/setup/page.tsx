@@ -85,8 +85,8 @@ export default function SetupPage() {
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                tabIndex={-1}
+                aria-label={showPassword ? t.auth.hidePassword : t.auth.showPassword}
+                className="absolute right-0 top-0 flex h-10 w-10 items-center justify-center rounded-xl text-muted-foreground hover:text-foreground"
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>

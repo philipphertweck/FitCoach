@@ -10,6 +10,7 @@ import aiRoutes from "./routes/ai.js"
 import authRoutes from "./routes/auth.js"
 import garminRoutes from "./routes/garmin.js"
 import settingsRoutes from "./routes/settings.js"
+import trainingRoutes from "./routes/training.js"
 import wellnessRoutes from "./routes/wellness.js"
 
 const fastify = Fastify({
@@ -41,6 +42,7 @@ await fastify.register(activitiesRoutes)
 await fastify.register(aiRoutes)
 await fastify.register(garminRoutes)
 await fastify.register(settingsRoutes)
+await fastify.register(trainingRoutes)
 await fastify.register(wellnessRoutes)
 
 // Health check

@@ -16,7 +16,6 @@ import {
 
 export interface ChartActivity {
   startDate: string
-  durationSeconds: number | null
   distanceMeters: number | null
   averageHeartRate: number | null
 }
@@ -25,7 +24,6 @@ export interface WeeklyPoint {
   week: string
   weekStart: string // Monday key, yyyy-mm-dd
   distance: number
-  duration: number
   avgHR: number | null
 }
 
@@ -37,17 +35,13 @@ function mondayKey(date: Date): string {
 }
 
 export function buildWeeklyChartData(activities: ChartActivity[], locale: string): WeeklyPoint[] {
-  const weeks = new Map<
-    string,
-    { distance: number; duration: number; hrSum: number; hrCount: number }
-  >()
+  const weeks = new Map<string, { distance: number; hrSum: number; hrCount: number }>()
 
   for (const a of activities) {
     const key = mondayKey(new Date(a.startDate))
 
-    const existing = weeks.get(key) ?? { distance: 0, duration: 0, hrSum: 0, hrCount: 0 }
+    const existing = weeks.get(key) ?? { distance: 0, hrSum: 0, hrCount: 0 }
     existing.distance += (a.distanceMeters ?? 0) / 1000
-    existing.duration += (a.durationSeconds ?? 0) / 60
     if (a.averageHeartRate) {
       existing.hrSum += a.averageHeartRate
       existing.hrCount++
@@ -65,7 +59,6 @@ export function buildWeeklyChartData(activities: ChartActivity[], locale: string
       }),
       weekStart: week,
       distance: Math.round(data.distance * 10) / 10,
-      duration: Math.round(data.duration),
       avgHR: data.hrCount > 0 ? Math.round(data.hrSum / data.hrCount) : null,
     }))
 }
@@ -75,7 +68,7 @@ function weekLabel(weekStart: string, locale: string, t: Dict): string {
   return `${t.trends.weekOf} ${new Date(weekStart).toLocaleDateString(locale, { day: "numeric", month: "short", timeZone: "UTC" })}`
 }
 
-const tick = { fontSize: 10, fill: "hsl(var(--muted-foreground))" }
+const tick = { fontSize: 11, fill: "hsl(var(--muted-foreground))" }
 
 export function WeeklyChart({
   title,
@@ -86,7 +79,7 @@ export function WeeklyChart({
   error = false,
 }: Readonly<{
   title: string
-  dataKey: "distance" | "duration" | "avgHR"
+  dataKey: "distance" | "avgHR"
   data: WeeklyPoint[]
   color: string
   format: (v: number) => string
@@ -105,7 +98,6 @@ export function WeeklyChart({
   const label = latest ? weekLabel(latest.weekStart, locale, t) : ""
   const seriesName = {
     distance: t.trends.distance,
-    duration: t.trends.duration,
     avgHR: t.trends.avgHr,
   }[dataKey]
   const gid = `grad-${dataKey}`

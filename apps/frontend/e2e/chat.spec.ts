@@ -217,6 +217,7 @@ test.describe("AI Coach chat", () => {
       await expect(authedPage.getByText("How was my training this week?")).toBeVisible()
 
       await authedPage.getByRole("button", { name: "Clear" }).click()
+      await authedPage.getByRole("alertdialog").getByRole("button", { name: "Clear" }).click()
       await expect(authedPage.getByText("Start a conversation")).toBeVisible()
     })
   })

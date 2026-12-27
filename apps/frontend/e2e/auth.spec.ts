@@ -115,9 +115,9 @@ test.describe("Authentication", () => {
       await page.goto("/login")
       const passwordInput = page.locator("#password")
       await expect(passwordInput).toHaveAttribute("type", "password")
-      await page.locator('button[tabindex="-1"]').click()
+      await page.getByRole("button", { name: /(Show|Hide) password/ }).click()
       await expect(passwordInput).toHaveAttribute("type", "text")
-      await page.locator('button[tabindex="-1"]').click()
+      await page.getByRole("button", { name: /(Show|Hide) password/ }).click()
       await expect(passwordInput).toHaveAttribute("type", "password")
     })
 
@@ -229,7 +229,7 @@ test.describe("Authentication", () => {
       await page.goto("/setup")
       const passwordInput = page.locator("#password")
       await expect(passwordInput).toHaveAttribute("type", "password")
-      await page.locator('button[tabindex="-1"]').click()
+      await page.getByRole("button", { name: /(Show|Hide) password/ }).click()
       await expect(passwordInput).toHaveAttribute("type", "text")
     })
 

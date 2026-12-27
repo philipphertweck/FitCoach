@@ -1,5 +1,6 @@
 import { type Page, type Route, test as base, expect } from "@playwright/test"
 import { SignJWT } from "jose"
+import { EMPTY_ANALYSIS, NO_PLAN } from "./training-data"
 
 export { expect }
 
@@ -34,7 +35,7 @@ export async function mockGet(page: Page, path: string | RegExp, body: unknown, 
     if (route.request().method() === "GET") {
       route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) })
     } else {
-      route.continue()
+      route.fallback()
     }
   })
 }
@@ -45,7 +46,7 @@ export async function mockPost(page: Page, path: string, body: unknown, status =
     if (route.request().method() === "POST") {
       route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) })
     } else {
-      route.continue()
+      route.fallback()
     }
   })
 }
@@ -56,7 +57,7 @@ export async function mockPut(page: Page, path: string, body: unknown, status = 
     if (route.request().method() === "PUT") {
       route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) })
     } else {
-      route.continue()
+      route.fallback()
     }
   })
 }
@@ -67,7 +68,7 @@ export async function mockDelete(page: Page, path: string, body: unknown, status
     if (route.request().method() === "DELETE") {
       route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) })
     } else {
-      route.continue()
+      route.fallback()
     }
   })
 }
@@ -105,6 +106,9 @@ export const test = base.extend<AuthFixtures>({
       email: TEST_USER_EMAIL,
       createdAt: new Date().toISOString(),
     })
+    // Empty training data by default; a test that needs more registers its own mock later.
+    await mockGet(page, /\/training\/overview\?/, NO_PLAN)
+    await mockGet(page, /\/training\/analysis\?/, EMPTY_ANALYSIS)
     await provide(page)
   },
 })

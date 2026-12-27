@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test"
 import { API_BASE, MOCK_ACTIVITY, expect, mockGet, test } from "./fixtures"
+import { ANALYSIS, EVENTS, overview } from "./training-data"
 
 const mockAuthStatus = (page: import("@playwright/test").Page) =>
   page.route(`${API_BASE}/auth/status`, (route) =>
@@ -105,6 +106,13 @@ test.describe("Language", () => {
       "Sync now",
       "Distance",
       "Duration",
+      "Training plan",
+      "Rest day",
+      "Ready",
+      "This week",
+      "Threshold",
+      "Your thresholds",
+      "Race predictions",
     ]
 
     const homeStatus = {
@@ -141,6 +149,9 @@ test.describe("Language", () => {
         maxHeartRate: null,
         ftpWatts: null,
       })
+      await mockGet(page, /\/training\/overview\?/, overview())
+      await mockGet(page, /\/training\/analysis\?/, ANALYSIS)
+      await mockGet(page, /\/events\?/, EVENTS)
     }
 
     test("German wellness detail", async ({ authedPage: page }) => {
@@ -171,6 +182,8 @@ test.describe("Language", () => {
       await expect(detail).toContainText("→ stabil")
       await expect(detail).toContainText("14,2")
       await expect(page.getByRole("radio", { name: "30 T" })).toBeVisible()
+      await expect(detail).toContainText("Allgemeiner Richtwert")
+      await expect(detail).toContainText("11,8–19,2")
       await expect(detail).not.toContainText("your normal")
     })
 
@@ -182,6 +195,7 @@ test.describe("Language", () => {
 
     const PAGES: { path: string; german: string; authed: boolean }[] = [
       { path: "/", german: "Letzte Aktivitäten", authed: true },
+      { path: "/plan", german: "Weg zum Ziel", authed: true },
       { path: "/coach", german: "Starte eine Unterhaltung", authed: true },
       { path: "/activities", german: "Aktivitäten", authed: true },
       { path: `/activities/${MOCK_ACTIVITY.id}`, german: "Distanz", authed: true },

@@ -24,6 +24,22 @@ export function loadWellness(
     .orderBy(asc(dailyWellness.date))
 }
 
+/** Stores how the athlete feels on a day; Garmin's sync leaves this column alone. */
+export async function saveFeeling(
+  db: DB,
+  userId: string,
+  date: string,
+  feeling: number | null
+): Promise<void> {
+  await db
+    .insert(dailyWellness)
+    .values({ userId, date, feeling })
+    .onConflictDoUpdate({
+      target: [dailyWellness.userId, dailyWellness.date],
+      set: { feeling },
+    })
+}
+
 /** Only fields that are final once the night is over; intraday values would churn the recap hash. */
 export type RecapWellness = Pick<
   DailyWellness,

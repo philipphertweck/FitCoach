@@ -1,13 +1,16 @@
 "use client"
 
+import { ErrorBoundary } from "@/components/error-boundary"
 import { Markdown } from "@/components/markdown"
 import { PageHeader } from "@/components/page-header"
+import { formatSpeed } from "@/components/summary/activity-row"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle, MetricLabel } from "@/components/ui/card"
 import { api } from "@/lib/api"
 import { translateApiError } from "@/lib/i18n"
 import { useI18n } from "@/lib/i18n/client"
+import { formatMinutes } from "@/lib/utils"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import {
   Activity,
@@ -100,14 +103,8 @@ interface StreamsData {
   polyline: string | null
 }
 
-function fmt(seconds: number) {
-  const h = Math.floor(seconds / 3600)
-  const m = Math.floor((seconds % 3600) / 60)
-  const s = seconds % 60
-  if (h > 0) return `${h}h ${m}m`
-  if (m > 0) return `${m}m ${s}s`
-  return `${s}s`
-}
+const fmt = (seconds: number) =>
+  seconds < 60 ? `${seconds} s` : formatMinutes(Math.floor(seconds / 60))
 
 const dec = (v: number, locale: string, digits: number) =>
   v.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })
@@ -128,14 +125,14 @@ function StatCard({
   sub?: string
 }) {
   return (
-    <Card className="flex items-start gap-3">
+    <div className="flex items-start gap-3">
       <Icon className="h-4 w-4 mt-0.5 text-muted-foreground shrink-0" />
       <div>
         <p className="text-xs text-muted-foreground">{label}</p>
         <p className="text-lg font-bold tabular-nums">{value}</p>
         {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
       </div>
-    </Card>
+    </div>
   )
 }
 
@@ -165,7 +162,7 @@ function HrZoneChart({ zones, maxHrUsed }: { zones: HrZones; maxHrUsed: number |
             <span className="w-6 text-sm font-bold shrink-0">{zone.label}</span>
             <div className="flex-1 h-6 rounded-sm overflow-hidden bg-muted">
               <div
-                className="h-full rounded-sm transition-all"
+                className="h-full rounded-sm"
                 style={{
                   width: pct > 0 ? `max(4px, ${pct}%)` : "4px",
                   backgroundColor: zone.color,
@@ -202,7 +199,12 @@ export default function ActivityDetailPage({ params }: { params: Promise<{ id: s
   const { t, lang, locale } = useI18n()
   const a = t.activities
 
-  const { data: activity, isLoading } = useQuery<ActivityDetail>({
+  const {
+    data: activity,
+    isLoading,
+    error,
+    refetch,
+  } = useQuery<ActivityDetail>({
     queryKey: ["activity", id],
     queryFn: () => api.get(`/activities/${id}`),
   })
@@ -229,10 +231,27 @@ export default function ActivityDetailPage({ params }: { params: Promise<{ id: s
     )
   }
 
-  if (!activity) return null
+  if (!activity)
+    return (
+      <ErrorBoundary
+        error={error ?? new Error("Activity not found")}
+        reset={() => void refetch()}
+        title={t.errors.pageFailed}
+      />
+    )
 
   const sportName = (t.sports as Record<string, string>)[activity.sportType] ?? activity.sportType
   const raw = activity.rawData ?? {}
+  const sport = activity.sportType.toLowerCase()
+  const kmh = (v: number) => `${dec(v, locale, 1)} km/h`
+  // Rides are measured in km/h only; every other sport shows its pace and the speed.
+  const paceOf = (secPerKm: number) =>
+    sport.includes("ride") ? null : formatSpeed(secPerKm, sport, locale)
+  const avgPace = activity.averagePaceSecondsPerKm
+  const speedSub = [
+    avgPace && paceOf(avgPace) ? kmh(3600 / avgPace) : null,
+    raw.max_speed ? `${a.max} ${fmtSpeed(raw.max_speed, locale)}` : null,
+  ]
   const polyline = streams?.polyline
   const movingTime = raw.moving_time
   const elapsedTime = raw.elapsed_time ?? activity.durationSeconds
@@ -249,7 +268,9 @@ export default function ActivityDetailPage({ params }: { params: Promise<{ id: s
   const hasAlt = pts.some((p) => p.altitudeM != null)
 
   const maxKm = pts.length > 0 ? pts[pts.length - 1].distanceKm : 0
-  const kmTicks = Array.from({ length: Math.floor(maxKm / 10) }, (_, i) => (i + 1) * 10)
+  // About five whole-kilometre marks, whatever the distance.
+  const kmStep = [1, 2, 5, 10, 20, 50].find((s) => maxKm / s <= 6) ?? 100
+  const kmTicks = Array.from({ length: Math.floor(maxKm / kmStep) }, (_, i) => (i + 1) * kmStep)
 
   return (
     <div className="space-y-6">
@@ -292,7 +313,7 @@ export default function ActivityDetailPage({ params }: { params: Promise<{ id: s
       </div>
 
       {/* Key stats grid */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-[repeat(auto-fit,minmax(150px,1fr))]">
+      <Card className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-4 sm:p-5">
         {movingTime != null && (
           <StatCard
             icon={Timer}
@@ -328,16 +349,12 @@ export default function ActivityDetailPage({ params }: { params: Promise<{ id: s
             sub={activity.maxHeartRate ? `${a.max} ${activity.maxHeartRate} bpm` : undefined}
           />
         )}
-        {activity.averagePaceSecondsPerKm != null && (
+        {avgPace != null && avgPace > 0 && (
           <StatCard
             icon={Gauge}
-            label={a.avgSpeed}
-            value={`${dec(3600 / activity.averagePaceSecondsPerKm, locale, 1)} km/h`}
-            sub={
-              raw.max_speed != null && raw.max_speed > 0
-                ? `${a.max} ${fmtSpeed(raw.max_speed, locale)}`
-                : undefined
-            }
+            label={paceOf(avgPace) ? a.avgPace : a.avgSpeed}
+            value={paceOf(avgPace) ?? kmh(3600 / avgPace)}
+            sub={speedSub.filter(Boolean).join(" · ") || undefined}
           />
         )}
         {hasPower && (
@@ -373,7 +390,7 @@ export default function ActivityDetailPage({ params }: { params: Promise<{ id: s
         {activity.perceivedExertion != null && (
           <StatCard icon={Gauge} label={a.rpe} value={`${activity.perceivedExertion} / 10`} />
         )}
-      </div>
+      </Card>
 
       <div className="grid gap-3 empty:hidden lg:grid-cols-2">
         {/* Map */}
@@ -470,7 +487,10 @@ export default function ActivityDetailPage({ params }: { params: Promise<{ id: s
                       />
                       <YAxis tick={tick} width={36} axisLine={false} tickLine={false} />
                       <Tooltip
-                        formatter={(v: number) => [`${dec(v, locale, 1)} km/h`, a.speed]}
+                        formatter={(v: number) => [
+                          [kmh(v), v > 0 ? paceOf(3600 / v) : null].filter(Boolean).join(" · "),
+                          a.speed,
+                        ]}
                         labelFormatter={(v) => `${dec(v, locale, 1)} km`}
                         contentStyle={chartTooltipStyle}
                       />

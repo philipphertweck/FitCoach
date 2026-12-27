@@ -36,7 +36,12 @@ vi.mock("../prompts/recommendation.js", async (orig) => ({
 }))
 vi.mock("../services/daily-recap.js", async (orig) => ({
   ...(await orig<object>()),
-  loadRecapInputs: async () => ({ activities: [], profile: null, wellness: [] }),
+  loadRecapInputs: async () => ({
+    activities: [],
+    profile: null,
+    wellness: [],
+    overview: { readiness: { level: "unknown", signals: [] }, load: null, plan: null },
+  }),
   upsertRecap: h.upsertRecap,
 }))
 
