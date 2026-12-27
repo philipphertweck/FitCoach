@@ -21,6 +21,7 @@ import type { Dict } from "@/lib/i18n"
 import { setLangCookie, useI18n } from "@/lib/i18n/client"
 import { type Theme, parseTheme, setThemeCookie } from "@/lib/theme"
 import { formatClock, parseClock } from "@/lib/training"
+import { localDate } from "@/lib/utils"
 import { LANG_COOKIE, type Lang, parseLang } from "@fitcoach/shared"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Activity, CheckCircle, Key, LogOut, Palette, User } from "lucide-react"
@@ -74,6 +75,8 @@ interface Profile {
   goals: string | null
   preferences: string | null
 }
+
+type GarminProfile = Pick<Profile, "weightKg" | "maxHeartRate" | "thresholdHeartRate" | "vo2max">
 
 /** min:sec input; keeps the last valid value until the text is a valid pace again. */
 function PaceField({
@@ -228,6 +231,19 @@ export default function SettingsPage() {
         return t.settings.connectionFailed
     }
   }
+  // Fills the form only: the athlete checks the values and saves them.
+  const fillFromGarmin = useMutation({
+    mutationFn: () => api.get<GarminProfile>(`/garmin/profile?date=${localDate()}`),
+    onSuccess: (values) => {
+      const known = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== null))
+      setProfileForm((p) => ({ ...p, ...known }))
+    },
+  })
+  let fillHint = t.settings.fillFromGarminHint
+  if (fillFromGarmin.data) {
+    const found = Object.values(fillFromGarmin.data).some((v) => v !== null)
+    fillHint = found ? t.settings.filledFromGarmin : t.settings.nothingInGarmin
+  }
   const garminKeyForm = (
     <div className="space-y-3">
       <div className="space-y-1">
@@ -317,6 +333,26 @@ export default function SettingsPage() {
           <CardDescription>{t.settings.profileDescription}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          {garmin?.connected && (
+            <div className="space-y-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => fillFromGarmin.mutate()}
+                disabled={fillFromGarmin.isPending}
+              >
+                {fillFromGarmin.isPending
+                  ? t.settings.fillingFromGarmin
+                  : t.settings.fillFromGarmin}
+              </Button>
+              <output className="block text-xs text-muted-foreground">{fillHint}</output>
+              {fillFromGarmin.error && (
+                <p role="alert" className="text-sm text-destructive">
+                  {connectError(fillFromGarmin.error.message)}
+                </p>
+              )}
+            </div>
+          )}
           <div className="grid grid-cols-2 items-end gap-4">
             <div className="space-y-1">
               <Label htmlFor="sex">{t.settings.sex}</Label>

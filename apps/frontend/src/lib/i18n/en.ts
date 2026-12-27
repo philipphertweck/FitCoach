@@ -581,6 +581,12 @@ export const en = {
     goalsPlaceholder: "e.g. Complete a marathon in under 4 hours, improve FTP by 10%…",
     preferences: "Preferences & Notes",
     preferencesPlaceholder: "e.g. Prefer morning runs, avoid high-intensity back-to-back days…",
+    fillFromGarmin: "Fill from Garmin",
+    fillingFromGarmin: "Reading…",
+    fillFromGarminHint:
+      "Weight, max and threshold heart rate, VO2Max. Garmin does not provide FTP, height and sex.",
+    filledFromGarmin: "Filled in from Garmin. Check the values, then save.",
+    nothingInGarmin: "Garmin has none of these values.",
     saveProfile: "Save profile",
     saving: "Saving…",
     saved: "Saved",

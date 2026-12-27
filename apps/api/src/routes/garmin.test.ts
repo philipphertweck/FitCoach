@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
   deleted: [] as string[],
   selectRows: [] as unknown[],
   exchange: vi.fn(),
+  client: null as null | { get: () => Promise<unknown> },
 }))
 
 vi.mock("../db/index.js", () => {
@@ -31,6 +32,7 @@ vi.mock("../services/garmin/client.js", async (orig) => ({
   ...(await orig<typeof import("../services/garmin/client.js")>()),
   exchangeKey: h.exchange,
 }))
+vi.mock("../services/garmin/load-client.js", () => ({ loadGarminClient: async () => h.client }))
 
 import garminRoutes from "./garmin.js"
 
@@ -47,6 +49,7 @@ describe("garmin routes", () => {
     h.deleted.length = 0
     h.selectRows = []
     h.exchange.mockReset()
+    h.client = null
   })
 
   it("connect with a rejected key -> 400 key_invalid", async () => {
@@ -65,6 +68,31 @@ describe("garmin routes", () => {
   it("sync when not connected -> 400, also with no body", async () => {
     const res = await (await app()).inject({ method: "POST", url: "/garmin/sync" })
     expect(res.statusCode).toBe(400)
+  })
+
+  it("profile: values, not connected, bad date and Garmin errors", async () => {
+    const get = async (date = "2026-12-27") =>
+      (await app()).inject({ method: "GET", url: `/garmin/profile?date=${date}` })
+    expect((await get()).json()).toEqual({ error: "not_connected" })
+    h.client = { get: async () => null }
+    expect((await get("today")).statusCode).toBe(400)
+    const empty = await get()
+    expect(empty.statusCode).toBe(200)
+    expect(empty.json()).toEqual({
+      weightKg: null,
+      maxHeartRate: null,
+      thresholdHeartRate: null,
+      vo2max: null,
+    })
+    for (const [code, status] of [
+      ["key_invalid", 400],
+      ["rate_limited", 502],
+    ] as const) {
+      h.client = { get: () => Promise.reject(new GarminError(code, "x")) }
+      const res = await get()
+      expect(res.statusCode).toBe(status)
+      expect(res.json()).toEqual({ error: code })
+    }
   })
 
   it("DELETE /garmin/key removes key + sync row only", async () => {

@@ -5,6 +5,8 @@ import { db } from "../db/index.js"
 import { apiKeys, garminSync } from "../db/schema.js"
 import { authMiddleware } from "../middleware/auth.js"
 import { GarminError, exchangeKey } from "../services/garmin/client.js"
+import { loadGarminClient } from "../services/garmin/load-client.js"
+import { garminProfileSchema, loadGarminProfile } from "../services/garmin/profile.js"
 import {
   connectGarmin,
   garminStatusSchema,
@@ -13,6 +15,11 @@ import {
 } from "../services/garmin/sync.js"
 
 const errorSchema = z.object({ error: z.string() })
+
+const garminFailure = (e: unknown) => {
+  const error = e instanceof GarminError ? e.code : "garmin_unavailable"
+  return { status: error === "key_invalid" ? (400 as const) : (502 as const), error }
+}
 
 // Fastify plugin convention (as in the other route files): async without await is intended.
 const garminRoutes: FastifyPluginAsyncZod = async (fastify) /* NOSONAR */ => {
@@ -33,11 +40,8 @@ const garminRoutes: FastifyPluginAsyncZod = async (fastify) /* NOSONAR */ => {
       try {
         ;({ keyExpiresAt } = await exchangeKey(key))
       } catch (e) {
-        if (e instanceof GarminError && e.code === "key_invalid")
-          return reply.code(400).send({ error: "key_invalid" })
-        return reply
-          .code(502)
-          .send({ error: e instanceof GarminError ? e.code : "garmin_unavailable" })
+        const { status, error } = garminFailure(e)
+        return reply.code(status).send({ error })
       }
       return connectGarmin(db, userId, key, keyExpiresAt)
     }
@@ -47,6 +51,26 @@ const garminRoutes: FastifyPluginAsyncZod = async (fastify) /* NOSONAR */ => {
     "/garmin/status",
     { schema: { response: { 200: garminStatusSchema } } },
     async (request) => getGarminStatus(db, request.user.sub)
+  )
+
+  fastify.get(
+    "/garmin/profile",
+    {
+      schema: {
+        querystring: z.object({ date: z.iso.date() }),
+        response: { 200: garminProfileSchema, 400: errorSchema, 502: errorSchema },
+      },
+    },
+    async (request, reply) => {
+      const client = await loadGarminClient(db, request.user.sub)
+      if (!client) return reply.code(400).send({ error: "not_connected" })
+      try {
+        return await loadGarminProfile(client, request.query.date)
+      } catch (e) {
+        const { status, error } = garminFailure(e)
+        return reply.code(status).send({ error })
+      }
+    }
   )
 
   fastify.post(

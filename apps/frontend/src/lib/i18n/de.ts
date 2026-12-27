@@ -591,6 +591,12 @@ export const de: Dict = {
     preferences: "Vorlieben & Notizen",
     preferencesPlaceholder:
       "z. B. Lieber morgens laufen, keine intensiven Einheiten an aufeinanderfolgenden Tagen…",
+    fillFromGarmin: "Aus Garmin übernehmen",
+    fillingFromGarmin: "Wird gelesen…",
+    fillFromGarminHint:
+      "Gewicht, Maximal- und Schwellenpuls, VO2max. FTP, Größe und Geschlecht liefert Garmin nicht.",
+    filledFromGarmin: "Aus Garmin eingetragen. Prüfe die Werte und speichere dann.",
+    nothingInGarmin: "Garmin hat keinen dieser Werte.",
     saveProfile: "Profil speichern",
     saving: "Speichere…",
     saved: "Gespeichert",

@@ -301,6 +301,59 @@ test.describe("Settings", () => {
       await expect(authedPage.getByText("Saved")).toBeVisible()
     })
 
+    test.describe("from Garmin", () => {
+      const connected = {
+        connected: true,
+        status: "idle",
+        lastSyncedAt: null,
+        lastError: null,
+        keyExpiresAt: null,
+      }
+      const PROFILE = /\/garmin\/profile\?date=\d{4}-\d{2}-\d{2}$/
+      const fill = (page: Page) => page.getByRole("button", { name: "Fill from Garmin" })
+
+      test("fills the known values, keeps the others and saves only on request", async ({
+        authedPage: page,
+      }) => {
+        const saved: { weightKg?: number }[] = []
+        await page.route(`${API_BASE}/settings/profile`, (r) => {
+          if (r.request().method() === "GET") return r.fulfill({ json: PROFILE_FULL })
+          saved.push(r.request().postDataJSON())
+          return r.fulfill({ json: { ok: true } })
+        })
+        await mockGet(page, "/garmin/status", connected)
+        const values = { weightKg: 70.3, maxHeartRate: null, thresholdHeartRate: 170, vo2max: 51.2 }
+        await mockGet(page, PROFILE, values)
+        await page.goto("/settings")
+        await expect(page.getByLabel("Weight (kg)")).toHaveValue("72.5")
+        await fill(page).click()
+        await expect(page.getByLabel("Weight (kg)")).toHaveValue("70.3")
+        await expect(page.getByLabel("Threshold heart rate (bpm)")).toHaveValue("170")
+        await expect(page.getByLabel("Max Heart Rate (bpm)")).toHaveValue("185")
+        await expect(page.getByLabel("FTP (watts)")).toHaveValue("260")
+        await expect(page.getByText("Check the values, then save.")).toBeVisible()
+        expect(saved).toHaveLength(0)
+        await page.getByRole("button", { name: "Save profile" }).click()
+        await expect(page.getByText("Saved", { exact: true })).toBeVisible()
+        expect(saved[0]).toMatchObject({ weightKg: 70.3, maxHeartRate: 185, ftpWatts: 260 })
+      })
+
+      test("says when Garmin is busy", async ({ authedPage: page }) => {
+        await mockGet(page, "/garmin/status", connected)
+        await mockGet(page, PROFILE, { error: "rate_limited" }, 502)
+        await page.goto("/settings")
+        await fill(page).click()
+        await expect(page.getByText("Garmin is busy, try again later")).toBeVisible()
+      })
+
+      test("is not offered without a Garmin connection", async ({ authedPage: page }) => {
+        await mockGet(page, "/garmin/status", { ...connected, connected: false })
+        await page.goto("/settings")
+        await expect(page.getByLabel("Garmin key")).toBeVisible()
+        await expect(fill(page)).toHaveCount(0)
+      })
+    })
+
     test("sex selector accepts male, female, other", async ({ authedPage }) => {
       await authedPage.goto("/settings")
       const sexField = authedPage.locator("#sex")
