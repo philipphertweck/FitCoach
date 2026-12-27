@@ -98,6 +98,7 @@ describe("buildRecommendationPrompt", () => {
     profile: null,
     overview: {
       readiness: { level: "unknown" as const, signals: [] },
+      strain: [],
       load: null,
       ftp: { value: null, source: null, estimate: null, weightKg: null },
       plan: null,

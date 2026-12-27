@@ -422,6 +422,25 @@ test.describe("Active plan", () => {
     expect(removed.timeOff).toEqual([])
   })
 
+  test("home warns when recovery has been off for days", async ({ authedPage: page }) => {
+    const strained = overview({ type: "endurance", reason: "strained" })
+    strained.strain = ["rhr", "sleep"]
+    await mockGet(page, /\/training\/overview\?/, strained)
+    await page.goto("/")
+    const warning = page.getByTestId("early-warning")
+    await expect(warning).toContainText("Resting HR and Sleep")
+    await expect(warning).toContainText("today and tomorrow")
+    await page.getByTestId("today-workout").click()
+    await expect(page.getByRole("dialog")).toContainText("outside your normal range for days")
+  })
+
+  test("home shows no warning on a normal day", async ({ authedPage: page }) => {
+    await mockGet(page, /\/training\/overview\?/, overview())
+    await page.goto("/")
+    await expect(page.getByTestId("readiness")).toBeVisible()
+    await expect(page.getByTestId("early-warning")).toHaveCount(0)
+  })
+
   test("the own feeling is sent and changes the day", async ({ authedPage: page }) => {
     await mockGet(page, /\/training\/overview\?/, overview())
     const tired = overview({ type: "recovery", reason: "low_readiness" })

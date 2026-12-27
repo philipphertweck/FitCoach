@@ -34,6 +34,8 @@ export type EngineInput = {
   /** Best 42-day load of the three weeks before this Monday: a recovery week must not reset progress. */
   fitness: number
   readiness: ReadinessLevel
+  /** Recovery has been off for days: nothing hard today and tomorrow. */
+  strained: boolean
   /** Load already done this week. */
   doneLoad: number
   /** True once today's training is done: today is no longer planned. */
@@ -249,8 +251,11 @@ const isEasingIn = (input: EngineInput, date: string) =>
 const isBeforeRace = (input: EngineInput, date: string) =>
   input.events.some((e) => date <= e.date && diffDays(date, e.date) < 3)
 
+const isStrained = (input: EngineInput, date: string) =>
+  input.strained && date >= input.today && date <= shiftDate(input.today, 1)
+
 const mustBeEasy = (input: EngineInput, date: string) =>
-  input.dayChanges[date]?.easy === true || isEasingIn(input, date)
+  input.dayChanges[date]?.easy === true || isEasingIn(input, date) || isStrained(input, date)
 
 /** Which of the available days to train on: keeps the longest day, spreads the rest. */
 function pickDays(days: Day[], count: number): Day[] {
@@ -478,6 +483,7 @@ const originalLength = (c: WeekContext) =>
       ...c.input,
       today: c.outline.start,
       readiness: "good",
+      strained: false,
       doneLoad: 0,
       doneToday: false,
       trainedDates: [],
@@ -595,6 +601,7 @@ function planWeek(c: WeekContext): {
       reason = change.pick?.type === type ? "picked" : "day_changed"
       if (change.easy) type = "recovery"
     }
+    if (isStrained(input, d.date) && reason !== "picked") reason = "strained"
     if (isEasingIn(input, d.date)) {
       type = "recovery"
       reason = "easing_in"

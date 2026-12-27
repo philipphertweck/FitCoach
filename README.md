@@ -46,6 +46,7 @@ FitCoach pulls your activities and recovery data from Garmin, computes training 
 - **Explained workouts** — intervals with power, pace, heart-rate and cadence targets, how to do the session, what to eat on long ones, the reason for it and links to the research behind it
 - **FTP** — enter your own or use the estimate, projected from heart rate and power of your steady rides of the last 120 days (or your best effort if that is higher)
 - **Readiness** — HRV, resting heart rate, sleep, form and how you feel combined into one answer: train as planned or go easy
+- **Early warning** — when resting heart rate, HRV and sleep are off for several days, Home says so and the plan leaves out hard and long sessions today and tomorrow
 - **Daily recap** — a streamed "train or rest today?" recommendation on the Home screen; regenerated only when your data changes (new activity, profile edit)
 - **Coach chat** — persistent multi-turn conversation aware of your activity history and athlete profile
 - **Weekly reports** — distance, duration, heart rate, ATL/CTL and coaching notes
@@ -177,7 +178,7 @@ The plan comes from fixed rules in `apps/api/src/services/plan/engine.ts`, not f
 | Recovery decides whether a hard day stays hard | [Nuuttila et al. 2022](https://doi.org/10.1249/MSS.0000000000002968) |
 | HRV alone changes nothing | [Düking et al. 2021](https://doi.org/10.1016/j.jsams.2021.04.012) |
 
-Weekly load steps, zones, cadence, levels (an own 0–50 scale over the 42-day load), recovery weeks, the easy days after a break and triathlon details are common coaching rules of thumb, and the app says so.
+Weekly load steps, zones, cadence, levels (an own 0–50 scale over the 42-day load), recovery weeks, the early warning, the easy days after a break and triathlon details are common coaching rules of thumb, and the app says so.
 
 ### Race calendar
 

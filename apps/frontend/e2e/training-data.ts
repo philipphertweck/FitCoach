@@ -19,6 +19,7 @@ const READY: Overview["readiness"] = {
 
 export const NO_PLAN: Overview = {
   readiness: { level: "unknown", signals: [] },
+  strain: [],
   load: null,
   ftp: { value: null, source: null, estimate: null, weightKg: null },
   plan: null,
@@ -46,6 +47,7 @@ const TODAY: PlanWorkout = {
 /** Event plan with one threshold run today; `change` replaces fields of that workout. */
 export const overview = (change: Partial<PlanWorkout> = {}): Overview => ({
   readiness: READY,
+  strain: [],
   load: { atl: 52, ctl: 48, tsb: -4 },
   ftp: {
     value: 260,

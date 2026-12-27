@@ -28,7 +28,7 @@ import {
   riegel,
   shiftDate,
 } from "../athlete.js"
-import { assessReadiness } from "../readiness.js"
+import { assessReadiness, assessStrain } from "../readiness.js"
 import { type LoadDay, loadSeries, sessionLoad } from "../training-load.js"
 import { loadWellness } from "../wellness.js"
 import {
@@ -100,9 +100,10 @@ export function engineInput(opts: {
   series: LoadDay[]
   stored: PlannedWorkout[]
   readiness: Readiness
+  strained: boolean
   today: string
 }): EngineInput {
-  const { plan, athlete, series, stored, readiness, today } = opts
+  const { plan, athlete, series, stored, readiness, strained, today } = opts
   const { sessions, thresholds } = athlete
   const female = athlete.profile?.sex === "female"
   const monday = mondayOf(today)
@@ -132,6 +133,7 @@ export function engineInput(opts: {
     today,
     fitness: Math.max(0, ...reference.map((d) => d.ctl)),
     readiness: readiness.level,
+    strained,
     doneLoad: sessions.filter((s) => s.date >= monday).reduce((sum, s) => sum + loadOf(s), 0),
     doneToday:
       (todays !== undefined && isDone(todays, sessions)) ||
@@ -276,6 +278,7 @@ export async function loadOverview(db: DB, userId: string, today: string): Promi
   const load = last ? { atl: last.atl, ctl: last.ctl, tsb: last.tsb } : null
   // Yesterday's form: a session done today must not lower the readiness it was based on.
   const readiness = assessReadiness(wellness, today, series.at(-2)?.tsb ?? null)
+  const strain = assessStrain(wellness, today)
   const ftp: Overview["ftp"] = {
     value: athlete.thresholds.ftp?.value ?? null,
     source: athlete.thresholds.ftp?.source ?? null,
@@ -285,7 +288,7 @@ export async function loadOverview(db: DB, userId: string, today: string): Promi
     ),
     weightKg: athlete.profile?.weightKg ?? null,
   }
-  if (!plan) return { readiness, load, ftp, plan: null }
+  if (!plan) return { readiness, strain, load, ftp, plan: null }
 
   const input = engineInput({
     plan,
@@ -293,6 +296,7 @@ export async function loadOverview(db: DB, userId: string, today: string): Promi
     series,
     stored: await storedWorkouts(db, userId),
     readiness,
+    strained: strain.length > 0,
     today,
   })
   const built = buildPlan(input)
@@ -327,6 +331,7 @@ export async function loadOverview(db: DB, userId: string, today: string): Promi
   const events = goalLevels(input.events, plan.level, weeks, today, fitness)
   return {
     readiness,
+    strain,
     load,
     ftp,
     plan: {

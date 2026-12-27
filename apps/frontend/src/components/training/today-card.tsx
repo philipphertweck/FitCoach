@@ -20,8 +20,8 @@ import {
   useOverview,
 } from "@/lib/training"
 import { cn, localDate } from "@/lib/utils"
-import type { PlanEvent, PlanView, PlanWorkout, Readiness } from "@fitcoach/shared"
-import { Check, ChevronRight, CircleAlert, CircleCheck, Flag } from "lucide-react"
+import type { Overview, PlanEvent, PlanView, PlanWorkout, Readiness } from "@fitcoach/shared"
+import { Check, ChevronRight, CircleAlert, CircleCheck, Flag, TriangleAlert } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
 
@@ -173,6 +173,28 @@ export function EventLine({ event, t }: Readonly<{ event: PlanEvent; t: Dict }>)
   )
 }
 
+/** Recovery has been off for days, not just last night. */
+function EarlyWarning({
+  strain,
+  planned,
+}: Readonly<{ strain: Overview["strain"]; planned: boolean }>) {
+  const { t, locale } = useI18n()
+  const w = t.plan.strain
+  const signals = new Intl.ListFormat(locale).format(strain.map((key) => t.plan.signal[key]))
+  return (
+    <Card data-testid="early-warning" className="flex gap-3 text-sm">
+      <TriangleAlert aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-metric-fatigue" />
+      <div className="space-y-1">
+        <h2 className="font-semibold">{w.title}</h2>
+        <p>
+          {w.signals(signals)} {planned && w.plan}
+        </p>
+        <p className="text-xs text-muted-foreground">{w.hint}</p>
+      </div>
+    </Card>
+  )
+}
+
 /** Home screen: how ready am I, what is on today, how does the week look. */
 export function TodayCard({ enabled }: Readonly<{ enabled: boolean }>) {
   const { t } = useI18n()
@@ -185,10 +207,11 @@ export function TodayCard({ enabled }: Readonly<{ enabled: boolean }>) {
       </Card>
     )
   if (!data) return <Skeleton className="h-72 w-full rounded-[20px]" />
-  const { plan, readiness } = data
+  const { plan, readiness, strain } = data
   const goals = plan ? upcomingEvents(plan) : []
   return (
     <div data-testid="today-card" className="space-y-3">
+      {strain.length > 0 && <EarlyWarning strain={strain} planned={plan !== null} />}
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_320px]">
         {plan ? (
           <TodayWorkout plan={plan} onOpen={() => setDay(localDate())} />

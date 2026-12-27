@@ -26,7 +26,7 @@ import {
   wasHard,
 } from "./plan/plan.js"
 import { buildSteps, stepsLoad, totalMinutes, withTargets } from "./plan/workouts.js"
-import { assessReadiness } from "./readiness.js"
+import { assessReadiness, assessStrain } from "./readiness.js"
 import { loadSeries, sessionLoad } from "./training-load.js"
 
 const session = (o: Partial<Session> = {}): Session => ({
@@ -191,6 +191,47 @@ describe("assessReadiness", () => {
   })
 })
 
+describe("assessStrain", () => {
+  const date = "2027-02-01"
+  /** 40 normal days; `bad` changes single days by their offset from today. */
+  const rows = (bad: Record<number, Partial<DailyWellness>>) =>
+    Array.from({ length: 40 }, (_, i) => ({
+      date: shiftDate(date, i - 39),
+      hrvLastNight: 60 + (i % 5),
+      restingHeartRate: 49 + (i % 3),
+      sleepSeconds: 27_000,
+      sleepScore: 80,
+      ...bad[i - 39],
+    })) as DailyWellness[]
+  const off = { hrvLastNight: 30, sleepSeconds: 14_000 }
+
+  it("needs two bad signals on two of the last three days", () => {
+    expect(assessStrain(rows({}), date)).toEqual([])
+    expect(assessStrain(rows({ 0: off }), date)).toEqual([])
+    expect(assessStrain(rows({ [-1]: off, 0: off }), date)).toEqual(["hrv", "sleep"])
+    expect(assessStrain(rows({ [-2]: off, 0: off }), date)).toEqual(["hrv", "sleep"])
+    expect(assessStrain(rows({ [-4]: off, [-3]: off }), date)).toEqual([])
+  })
+  it("does not warn about one signal alone", () => {
+    const hrv = { hrvLastNight: 30 }
+    expect(assessStrain(rows({ [-2]: hrv, [-1]: hrv, 0: hrv }), date)).toEqual([])
+  })
+  it("uses the resting heart rate of the day before, as today's still changes", () => {
+    const night = { sleepSeconds: 14_000 }
+    const bad = {
+      [-2]: { restingHeartRate: 65 },
+      [-1]: { ...night, restingHeartRate: 65 },
+      0: night,
+    }
+    expect(assessStrain(rows(bad), date)).toEqual(["rhr", "sleep"])
+  })
+  it("works before today's night is synced and without any data", () => {
+    const open = rows({ [-2]: off, [-1]: off }).filter((r) => r.date !== date)
+    expect(assessStrain(open, date)).toEqual(["hrv", "sleep"])
+    expect(assessStrain([], date)).toEqual([])
+  })
+})
+
 describe("workouts", () => {
   it("adds up to the planned time with intervals of at least 4 minutes", () => {
     for (const type of ["tempo", "threshold", "vo2", "race_pace"] as const)
@@ -308,6 +349,7 @@ describe("plan inputs", () => {
         { date: "2027-01-05", sport: "run", type: "endurance", rating: 3 } as PlannedWorkout,
       ],
       readiness: { level: "good", signals: [] },
+      strained: false,
       today: "2027-01-05",
     })
     expect(input.hardDates).toEqual(["2027-01-04"])

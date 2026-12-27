@@ -1,5 +1,6 @@
-import type { Readiness, ReadinessSignal } from "@fitcoach/shared"
+import type { Readiness, ReadinessSignal, StrainSignal } from "@fitcoach/shared"
 import type { DailyWellness } from "../db/schema.js"
+import { shiftDate } from "./athlete.js"
 import { normalRange } from "./wellness-stats.js"
 
 const values = (rows: DailyWellness[], key: "hrvLastNight" | "restingHeartRate") =>
@@ -44,4 +45,20 @@ export function assessReadiness(
   const bad = signals.filter((s) => !s.ok).length
   if (bad === 0) return { level: "good", signals }
   return { level: bad === 1 ? "moderate" : "low", signals }
+}
+
+const STRAIN: StrainSignal[] = ["rhr", "hrv", "sleep"]
+
+/**
+ * Early warning: at least two body signals off on at least two of the last three days. Returns what
+ * was off on those days, else nothing. The thresholds are a rule of thumb.
+ */
+export function assessStrain(rows: DailyWellness[], date: string): StrainSignal[] {
+  const badDays = [-2, -1, 0]
+    .map((offset) => {
+      const { signals } = assessReadiness(rows, shiftDate(date, offset), null)
+      return STRAIN.filter((key) => signals.some((s) => s.key === key && !s.ok))
+    })
+    .filter((bad) => bad.length >= 2)
+  return badDays.length >= 2 ? STRAIN.filter((key) => badDays.some((bad) => bad.includes(key))) : []
 }

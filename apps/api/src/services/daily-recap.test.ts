@@ -77,6 +77,7 @@ const a2 = makeActivity({ id: "a2", externalId: "2" })
 
 const none: Overview = {
   readiness: { level: "unknown", signals: [] },
+  strain: [],
   ftp: { value: null, source: null, estimate: null, weightKg: null },
   load: null,
   plan: null,

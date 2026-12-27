@@ -38,6 +38,7 @@ export const PlanReasonSchema = z.enum([
   "recovery_week",
   "taper",
   "low_readiness",
+  "strained",
   "day_changed",
   "picked",
   "easing_in",
@@ -200,6 +201,8 @@ export type ReadinessSignal = {
   value: number
 }
 export type Readiness = { level: ReadinessLevel; signals: ReadinessSignal[] }
+/** Body signals that were off on several of the last days. */
+export type StrainSignal = Extract<ReadinessSignal["key"], "hrv" | "rhr" | "sleep">
 
 export type PlanWeek = {
   start: string
@@ -252,6 +255,8 @@ export type PlanView = {
 export type TrainingLoad = { atl: number; ctl: number; tsb: number }
 export type Overview = {
   readiness: Readiness
+  /** Early warning: what was off for days; empty = no warning. */
+  strain: StrainSignal[]
   load: TrainingLoad | null
   /**
    * FTP in use, and the estimate from the last months. `rides` = steady rides it is projected from;

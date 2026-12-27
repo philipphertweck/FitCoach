@@ -104,6 +104,13 @@ export const en = {
       form: "Form yesterday",
       feeling: "Feeling",
     },
+    strain: {
+      title: "Your body needs recovery",
+      signals: (list: string) =>
+        `Outside your normal range on at least two of the last three days: ${list}.`,
+      plan: "The plan leaves out hard and long sessions today and tomorrow.",
+      hint: "A rule of thumb, not a diagnosis. If you feel ill, take a break.",
+    },
     feeling: { question: "How do you feel today?", 1: "Fresh", 2: "Normal", 3: "Worn out" },
     trainAnyway: "Train anyway?",
     offHint: "No training planned. You can still open the day.",
@@ -206,6 +213,8 @@ export const en = {
       taper: "Taper: 41–60 % less volume, but short intense parts stay in.",
       low_readiness:
         "Changed to easy because you feel worn out or several recovery values are out of your normal range.",
+      strained:
+        "Easy because several recovery values have been outside your normal range for days. A rule of thumb.",
       day_changed: "Adjusted to your change for this day.",
       picked: "Your choice. The other days are planned around it.",
       easing_in: "Careful start after the break: easy only for now.",
