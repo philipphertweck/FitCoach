@@ -54,7 +54,7 @@ FitCoach pulls your activities and recovery data from Garmin, computes training 
 - **Analysis** — fitness and fatigue, volume per sport, intensity split, power curve, estimated thresholds, race predictions, efficiency
 - **Training load** — ATL / CTL / TSB from power, heart rate, pace or perceived effort on one scale
 - **Garmin import** — activities, sleep, HRV, Body Battery, stress, resting heart rate, respiration, SpO2 and calories via a Garmin personal API key, synced automatically
-- **Athlete profile** — weight, height, max HR, FTP, threshold heart rate and paces, and sex; missing thresholds are estimated from your activities
+- **Athlete profile** — weight, height, max HR, FTP, threshold heart rate and paces, and sex; missing thresholds are estimated from your activities. Weight, max and threshold heart rate and VO2max can be filled in from Garmin
 - **Bring your own key** — Claude API key stored AES-256-GCM encrypted, set in the UI
 - **German & English**, light / dark / system theme
 - **Single-user by design** — the first account locks the instance
@@ -228,6 +228,7 @@ All routes except `/auth/*` require a valid `fitcoach_token` cookie.
 | `POST` | `/garmin/connect` | Validate + store Garmin key, start initial import |
 | `GET` | `/garmin/status` | `{ connected, status, lastSyncedAt, lastError, keyExpiresAt }` |
 | `POST` | `/garmin/sync` | Incremental sync (15 min gate; body `{ force }`) |
+| `GET` | `/garmin/profile?date=` | Weight, max / threshold heart rate and VO2max from Garmin, not stored |
 | `DELETE` | `/garmin/key` | Remove Garmin key + sync state (data kept) |
 | `GET` | `/settings/apikey` | Configured providers |
 | `POST` | `/settings/apikey` | Save encrypted API key |
